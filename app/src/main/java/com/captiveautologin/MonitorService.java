@@ -144,7 +144,7 @@ public final class MonitorService extends Service {
         try {
             bg.execute(new Runnable() {
                 @Override public void run() {
-                    final PortalDetector.Result r = PortalDetector.probe(network);
+                    final PortalDetector.Result r = PortalDetector.probe(MonitorService.this, network);
                     main.post(new Runnable() { @Override public void run() { onProbe(network, r, userAsked); } });
                 }
             });
@@ -160,8 +160,13 @@ public final class MonitorService extends Service {
             return;
         }
         if (r.state == PortalDetector.State.NO_NETWORK) {
-            Notifier.update(this, getString(R.string.watching_no_internet, name));
-            return;
+            NetworkCapabilities nc = cm.getNetworkCapabilities(network);
+            if (nc == null || !nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)) {
+                Notifier.update(this, getString(R.string.watching_no_internet, name));
+                return;
+            }
+            // Android says there is a login page even though our probes got nowhere; open it anyway.
+            store.log("Android reports a login page on " + name + " that the probes couldn't reach; opening it anyway");
         }
         startSolver(network, r.portalUrl, ssid);
     }

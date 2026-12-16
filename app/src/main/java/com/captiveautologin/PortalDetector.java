@@ -49,52 +49,99 @@ public final class PortalDetector {
 
     private PortalDetector() { }
 
+    /** One probe's raw result. */
+    private static final class Hit {
+        int code; String location; String body = "";
+    }
+
     /** Blocking. Call off the main thread. */
-    public static Result probe(Network network) {
+    public static Result probe(Network network) { return probe(null, network); }
+
+    /**
+     * Blocking. Call off the main thread. If Android's normal name lookup fails on this network (as it does
+     * with Private DNS on a WiFi that has a login page), the probe is repeated through the WiFi's own DNS.
+     */
+    public static Result probe(Context ctx, Network network) {
         String portal = null;
         boolean sawPortal = false;
         for (Probe pr : PROBES) {
-            HttpURLConnection c = null;
+            Hit h;
+            URL u;
             try {
-                URL u = new URL(pr.url);
-                c = (HttpURLConnection) (network != null ? network.openConnection(u) : u.openConnection());
-                c.setInstanceFollowRedirects(false);
-                c.setConnectTimeout(6000);
-                c.setReadTimeout(6000);
-                c.setUseCaches(false);
-                c.setRequestProperty("Cache-Control", "no-cache");
-                c.setRequestProperty("User-Agent",
-                        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36");
-                int code = c.getResponseCode();
-                String body = readSome(c);
-                if (code == pr.okCode && (pr.okBody == null || body.contains(pr.okBody))
-                        && !(pr.okCode == 204 && body.length() > 0)) {
-                    return new Result(State.ONLINE, null);
+                u = new URL(pr.url);
+            } catch (IOException e) {
+                continue;
+            }
+            try {
+                h = viaUrlConnection(network, u);
+            } catch (java.net.UnknownHostException e) {
+                if (ctx == null || network == null) continue;
+                try {
+                    h = viaWifiDns(ctx, network, u);
+                } catch (IOException e2) {
+                    continue;
                 }
-                // Anything else means something intercepted the request.
-                sawPortal = true;
-                if (code >= 300 && code < 400) {
-                    String loc = c.getHeaderField("Location");
-                    if (loc != null && !loc.isEmpty()) {
-                        portal = new URL(u, loc).toString();
-                        break;
-                    }
+            } catch (IOException e) {
+                continue; // try the next probe server
+            }
+            if (h.code == pr.okCode && (pr.okBody == null || h.body.contains(pr.okBody))
+                    && !(pr.okCode == 204 && h.body.length() > 0)) {
+                return new Result(State.ONLINE, null);
+            }
+            // Anything else means something intercepted the request.
+            sawPortal = true;
+            try {
+                if (h.code >= 300 && h.code < 400 && h.location != null && !h.location.isEmpty()) {
+                    portal = new URL(u, h.location).toString();
+                    break;
                 }
-                String meta = metaRefresh(body);
+                String meta = metaRefresh(h.body);
                 if (meta != null) {
                     portal = new URL(u, meta).toString();
                     break;
                 }
-                if (portal == null) portal = pr.url; // portal injected its page; load the probe URL itself
-                break;
-            } catch (IOException e) {
-                // try the next probe server
-            } finally {
-                if (c != null) c.disconnect();
-            }
+            } catch (IOException ignored) { }
+            if (portal == null) portal = pr.url; // portal injected its page; load the probe URL itself
+            break;
         }
         if (sawPortal) return new Result(State.PORTAL, portal);
         return new Result(State.NO_NETWORK, null);
+    }
+
+    private static final String UA =
+            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36";
+
+    private static Hit viaUrlConnection(Network network, URL u) throws IOException {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) (network != null ? network.openConnection(u) : u.openConnection());
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(6000);
+            c.setReadTimeout(6000);
+            c.setUseCaches(false);
+            c.setRequestProperty("Cache-Control", "no-cache");
+            c.setRequestProperty("User-Agent", UA);
+            Hit h = new Hit();
+            h.code = c.getResponseCode();
+            h.location = c.getHeaderField("Location");
+            h.body = readSome(c);
+            return h;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    private static Hit viaWifiDns(Context ctx, Network network, URL u) throws IOException {
+        java.util.Map<String, String> hd = new java.util.HashMap<>();
+        hd.put("Cache-Control", "no-cache");
+        hd.put("User-Agent", UA);
+        Net.Response r = Net.fetch(ctx, network, "GET", u, hd, null, 0, false);
+        Hit h = new Hit();
+        h.code = r.code;
+        h.location = r.header("location");
+        int n = Math.min(r.body.length, 16384);
+        h.body = new String(r.body, 0, n, "UTF-8");
+        return h;
     }
 
     private static String readSome(HttpURLConnection c) {

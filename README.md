@@ -52,6 +52,10 @@ Longer explanations live on a separate How it works page, opened from the help b
 The app also registers for the system's "Sign in to network" action, so on phones that offer a choice
 you can pick it as the login handler.
 
+### Private DNS and login pages
+
+With Private DNS set to a provider name (Settings > Network > Private DNS), Android sends every name lookup to that provider. A WiFi with a login page blocks it, so pages fail with "name not resolved". Android's own login screen avoids this with a system-only copy of the network. Apps can't use that, so when the app sees a lookup fail it switches to `Net.java`: it asks the WiFi's own DNS servers itself, connects over the WiFi only, and hands each response to the WebView. Certificates are still checked normally. Because Android never shows an app what a POST sends, `assets/direct.js` turns form posts, `XMLHttpRequest` and `fetch` posts into requests the app can see, and the app sends the real POST.
+
 ## Install the ready-made APK
 
 1. Copy `WiFiAutologin.apk` to the phone and open it. Allow "install unknown apps" for your file

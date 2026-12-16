@@ -17,6 +17,7 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -26,12 +27,15 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONTokener;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -75,7 +79,11 @@ public final class PortalSolver {
 
     private WebView web;
     private boolean ownsWeb;
-    private boolean done;
+    private volatile boolean done;
+    private volatile boolean direct; // pages fetched by Net through the WiFi's own DNS
+    private String userAgent;
+    private String directJs;
+    private String lastLoadError;
     private boolean bound;
     private boolean probing;
     private int actions;
@@ -147,8 +155,30 @@ public final class PortalSolver {
         web.setWebViewClient(new Client());
         web.setWebChromeClient(auto ? new HeadlessChrome() : new WebChromeClient());
 
+        userAgent = s.getUserAgentString();
+        directJs = readAsset(ctx, "direct.js");
+
         status("Opening login page " + startUrl);
-        web.loadUrl(startUrl);
+        // If Android's own name lookup already fails on this WiFi, load the page directly from the start.
+        final String host = PortalDetector.hostOf(startUrl);
+        final WebView view = web;
+        Runnable check = new Runnable() {
+            @Override public void run() {
+                final boolean fails = Net.systemLookupFails(network, host);
+                main.post(new Runnable() {
+                    @Override public void run() {
+                        if (done || web != view) return;
+                        if (fails) enableDirect("the phone couldn't look up " + host);
+                        view.loadUrl(startUrl);
+                    }
+                });
+            }
+        };
+        try {
+            bg.execute(check);
+        } catch (RuntimeException e) {
+            web.loadUrl(startUrl);
+        }
         main.postDelayed(probeLoop, PROBE_EVERY_MS);
         if (auto) main.postDelayed(timeout, TIMEOUT_MS);
     }
@@ -181,8 +211,193 @@ public final class PortalSolver {
             FailureLog.record(ctx, portalKey, ssid, startUrl, detail, rounds, new ArrayList<>(pages.values()));
         } else if (outcome == Outcome.SUCCESS && !auto) {
             FailureLog.attachManualSteps(ctx, portalKey, learned);
+        } else if (!auto && worthSaving()) {
+            // Opened on screen and left without getting online: keep it for analysis too.
+            String why = "opened on screen and closed before the network opened"
+                    + (lastLoadError != null ? "; last error: " + lastLoadError : "");
+            FailureLog.record(ctx, portalKey, ssid, startUrl, why, rounds, new ArrayList<>(pages.values()));
         }
         listener.onDone(outcome, detail);
+    }
+
+    /** Something worth keeping from a session that never got online: a load error or a real login page. */
+    private boolean worthSaving() {
+        if (lastLoadError != null) return true;
+        for (String u : pages.keySet()) {
+            String h = PortalDetector.hostOf(u);
+            if (h != null && !PortalDetector.isProbeHost(h)) return true;
+        }
+        return false;
+    }
+
+    private void enableDirect(String reason) {
+        if (direct || network == null) return;
+        direct = true;
+        status("Loading the page through the WiFi directly, because " + reason
+                + " (this happens with Private DNS on WiFi that has a login page)");
+        try { rounds.put(new JSONObject().put("event", "direct mode").put("reason", reason)); } catch (JSONException ignored) { }
+    }
+
+    /** Main thread. A page or part of it couldn't be loaded. */
+    private void noteLoadError(String url, String error, boolean mainFrame) {
+        if (done) return;
+        if (mainFrame || lastLoadError == null) lastLoadError = error + " (" + url + ")";
+        try {
+            if (rounds.length() < 40) rounds.put(new JSONObject().put("event", "load error").put("url", url)
+                    .put("error", error).put("mainFrame", mainFrame).put("direct", direct));
+        } catch (JSONException ignored) { }
+        if (!mainFrame) return;
+        status("Page error: " + error + " (" + url + ")");
+        if (auto) stop(Outcome.NEEDS_USER, "the login page wouldn't load: " + error);
+    }
+
+    private void noteLoadErrorLater(final String url, final String error, final boolean mainFrame) {
+        main.post(new Runnable() { @Override public void run() { noteLoadError(url, error, mainFrame); } });
+    }
+
+    // ------------------------------------------------------------------ direct loading
+
+    private static final String P_METHOD = "__cpa_m=", P_BODY = "__cpa_b=", P_TYPE = "__cpa_t=";
+
+    /** Background thread (WebView calls this). Fetch one request through the WiFi and hand it to the page. */
+    private WebResourceResponse fetchDirect(WebResourceRequest req) {
+        String url = req.getUrl().toString();
+        String method = req.getMethod() == null ? "GET" : req.getMethod().toUpperCase(Locale.ROOT);
+        Map<String, String> headers = new HashMap<>();
+        if (req.getRequestHeaders() != null) headers.putAll(req.getRequestHeaders());
+        byte[] body = null;
+        boolean wrapped = false;
+        int at = url.indexOf(P_METHOD);
+        if (at > 0 && (url.charAt(at - 1) == '?' || url.charAt(at - 1) == '&')) {
+            wrapped = true;
+            String tail = url.substring(at);
+            url = url.substring(0, at - 1);
+            String type = null;
+            for (String part : tail.split("&")) {
+                try {
+                    if (part.startsWith(P_METHOD)) method = java.net.URLDecoder.decode(part.substring(P_METHOD.length()), "UTF-8").toUpperCase(Locale.ROOT);
+                    else if (part.startsWith(P_BODY)) body = android.util.Base64.decode(java.net.URLDecoder.decode(part.substring(P_BODY.length()), "UTF-8"), android.util.Base64.DEFAULT);
+                    else if (part.startsWith(P_TYPE)) type = java.net.URLDecoder.decode(part.substring(P_TYPE.length()), "UTF-8");
+                } catch (IOException | IllegalArgumentException ignored) { }
+            }
+            for (String k : new ArrayList<>(headers.keySet())) if (k.equalsIgnoreCase("content-type")) headers.remove(k);
+            if (type != null) headers.put("Content-Type", type);
+        }
+        boolean hasUa = false;
+        String accept = null;
+        for (Map.Entry<String, String> h : headers.entrySet()) {
+            if (h.getKey().equalsIgnoreCase("user-agent")) hasUa = true;
+            if (h.getKey().equalsIgnoreCase("accept")) accept = h.getValue();
+        }
+        if (!hasUa && userAgent != null) headers.put("User-Agent", userAgent);
+        boolean nav = req.isForMainFrame() || (accept != null && accept.startsWith("text/html"));
+        try {
+            Net.Response r = Net.fetch(ctx, network, method, new URL(url), headers, body, nav ? 0 : 5, true);
+            String loc = r.header("location");
+            if (r.code >= 300 && r.code < 400 && loc != null) {
+                // A page can't be handed a redirect, so send the page on with a tiny bounce page.
+                String to = new URL(r.url, loc).toString();
+                String html = "<!doctype html><meta http-equiv=\"refresh\" content=\"0;url=" + attr(to) + "\">"
+                        + "<script>location.replace(" + JSONObject.quote(to) + ")</script>";
+                return response(200, "OK", "text/html", "UTF-8", noStore(), html.getBytes("UTF-8"));
+            }
+            String ct = r.header("content-type");
+            String mime = null, charset = null;
+            if (ct != null) {
+                String[] parts = ct.split(";");
+                mime = parts[0].trim().toLowerCase(Locale.ROOT);
+                for (int i = 1; i < parts.length; i++) {
+                    String p = parts[i].trim();
+                    if (p.toLowerCase(Locale.ROOT).startsWith("charset=")) charset = p.substring(8).replace("\"", "").trim();
+                }
+            }
+            if ((mime == null || mime.isEmpty()) && nav) mime = "text/html";
+            byte[] data = r.body;
+            if ("text/html".equals(mime) || "application/xhtml+xml".equals(mime)) data = injectShim(data);
+            Map<String, String> out = new HashMap<>();
+            for (Map.Entry<String, List<String>> h : r.headers.entrySet()) {
+                String k = h.getKey();
+                if (k.equals("content-length") || k.equals("transfer-encoding") || k.equals("connection")
+                        || k.equals("keep-alive") || k.equals("set-cookie") || k.equals("content-encoding")
+                        || k.startsWith("content-security-policy") || k.equals("content-type")) continue;
+                out.put(k, android.text.TextUtils.join(", ", h.getValue()));
+            }
+            int code = r.code;
+            if (code < 100 || code > 599 || (code >= 300 && code < 400)) code = 200;
+            String reason = r.reason == null || r.reason.isEmpty() ? "OK" : r.reason;
+            return response(code, reason, mime == null ? "application/octet-stream" : mime, charset, out, data);
+        } catch (IOException | RuntimeException e) {
+            String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            if (e instanceof javax.net.ssl.SSLException) msg = "certificate problem: " + msg;
+            noteLoadErrorLater(url, msg, req.isForMainFrame());
+            byte[] page = new byte[0];
+            if (nav) {
+                try {
+                    page = ("<!doctype html><meta name=viewport content=\"width=device-width\"><body style=\"font:16px sans-serif;padding:24px\">"
+                            + "<h3>This page couldn't be loaded</h3><p>" + html(msg) + "</p><p>" + html(url) + "</p>").getBytes("UTF-8");
+                } catch (IOException ignored) { }
+            }
+            return response(502, "Bad Gateway", "text/html", "UTF-8", noStore(), page);
+        }
+    }
+
+    private static WebResourceResponse response(int code, String reason, String mime, String charset,
+                                                Map<String, String> headers, byte[] data) {
+        WebResourceResponse r = new WebResourceResponse(mime, charset, new ByteArrayInputStream(data));
+        r.setStatusCodeAndReasonPhrase(code, reason);
+        r.setResponseHeaders(headers);
+        return r;
+    }
+
+    private static Map<String, String> noStore() {
+        Map<String, String> h = new HashMap<>();
+        h.put("Cache-Control", "no-store");
+        return h;
+    }
+
+    /** Put direct.js at the top of an HTML page, after its doctype so the page keeps its layout mode. */
+    private byte[] injectShim(byte[] data) {
+        if (directJs == null) return data;
+        try {
+            String latin = new String(data, "ISO-8859-1"); // byte-for-byte, so offsets match the original
+            String lower = latin.length() > 20000 ? latin.substring(0, 20000).toLowerCase(Locale.ROOT) : latin.toLowerCase(Locale.ROOT);
+            int pos = afterTag(lower, "<head");
+            if (pos < 0) pos = afterTag(lower, "<html");
+            if (pos < 0) pos = afterTag(lower, "<!doctype");
+            if (pos < 0) pos = 0;
+            byte[] script = ("<script>" + directJs + "</script>").getBytes("UTF-8");
+            byte[] out = new byte[data.length + script.length];
+            System.arraycopy(data, 0, out, 0, pos);
+            System.arraycopy(script, 0, out, pos, script.length);
+            System.arraycopy(data, pos, out, pos + script.length, data.length - pos);
+            return out;
+        } catch (IOException e) {
+            return data;
+        }
+    }
+
+    private static int afterTag(String lower, String tag) {
+        int i = lower.indexOf(tag);
+        while (i >= 0) {
+            int next = i + tag.length();
+            if (next < lower.length()) {
+                char c = lower.charAt(next);
+                if (c == '>' || c == ' ' || c == '\t' || c == '\n' || c == '\r') {
+                    int close = lower.indexOf('>', next);
+                    return close < 0 ? -1 : close + 1;
+                }
+            }
+            i = lower.indexOf(tag, next);
+        }
+        return -1;
+    }
+
+    private static String html(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
+    private static String attr(String s) {
+        return html(s).replace("\"", "&quot;");
     }
 
     private final Runnable timeout = new Runnable() {
@@ -205,7 +420,7 @@ public final class PortalSolver {
         try {
             bg.execute(new Runnable() {
                 @Override public void run() {
-                    final PortalDetector.Result r = PortalDetector.probe(network);
+                    final PortalDetector.Result r = PortalDetector.probe(ctx, network);
                     main.post(new Runnable() {
                         @Override public void run() {
                             probing = false;
@@ -456,6 +671,12 @@ public final class PortalSolver {
 
         @Override public void onPageFinished(WebView view, String url) {
             if (done) return;
+            if (!auto) {
+                // Keep a copy of each page shown on screen, so a session that ends without success can be saved.
+                view.evaluateJavascript(CAPTURE_JS, new ValueCallback<String>() {
+                    @Override public void onReceiveValue(String value) { if (!done) keepSnapshot(value); }
+                });
+            }
             listener.onPageFinished(view, url);
             if (auto) analyzeSoon(1500);
             probeNow();
@@ -474,8 +695,25 @@ public final class PortalSolver {
             handler.cancel();
         }
 
+        @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+            if (!direct || done || req.getUrl() == null) return null;
+            String scheme = req.getUrl().getScheme();
+            if (scheme == null) return null;
+            scheme = scheme.toLowerCase(Locale.ROOT);
+            if (!scheme.equals("http") && !scheme.equals("https")) return null;
+            return fetchDirect(req);
+        }
+
         @Override public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
-            if (req.isForMainFrame()) status("Page error: " + err.getDescription() + " (" + req.getUrl() + ")");
+            if (done) return;
+            if (!direct && network != null && err.getErrorCode() == ERROR_HOST_LOOKUP) {
+                // The WebView couldn't look the name up (typically Private DNS). Retry through the WiFi directly.
+                enableDirect("the page couldn't look up " + req.getUrl().getHost());
+                if (req.isForMainFrame()) view.loadUrl(req.getUrl().toString());
+                else view.reload();
+                return;
+            }
+            noteLoadError(req.getUrl().toString(), String.valueOf(err.getDescription()), req.isForMainFrame());
         }
     }
 

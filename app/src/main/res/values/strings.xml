@@ -126,7 +126,7 @@
     <string name="help_names_title">WiFi names</string>
     <string name="help_names">Android only tells apps the WiFi name when they have location permission. The app uses it only to label networks, and sign-in works either way.</string>
     <string name="help_limits_title">What it can\'t do</string>
-    <string name="help_limits">It won\'t enter passwords, codes sent by text, room PINs or card details, and it never clicks through security warnings. Pages that need those will ask you to finish them yourself.</string>
+    <string name="help_limits">It won\'t enter passwords, codes sent by text, room PINs or card details, and it never clicks through security warnings. Pages that need those will ask you to finish them yourself.\n\nIf you use Private DNS (in Android\'s network settings), WiFi login pages usually block it. The app notices this and loads the page straight from the WiFi\'s own name server instead.</string>
 
     <!-- Login page -->
     <string name="portal_title">WiFi login page</string>

@@ -1,0 +1,458 @@
+package com.captiveautologin;
+
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.webkit.CookieManager;
+
+import java.io.BufferedInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.net.URL;
+import java.net.UnknownHostException;
+import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.InflaterInputStream;
+
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SNIHostName;
+import javax.net.ssl.SNIServerName;
+import javax.net.ssl.SSLParameters;
+import javax.net.ssl.SSLPeerUnverifiedException;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
+
+/**
+ * A small HTTP/1.1 client that talks to the WiFi network directly.
+ *
+ * Why it exists: with Private DNS set to a provider hostname (Settings > Network > Private DNS), Android
+ * sends every name lookup to that provider. A WiFi with a login page blocks that, so pages fail with
+ * "name not resolved". Android's own login screen gets around this with a system-only copy of the network
+ * that skips Private DNS. Apps can't use that, so this class asks the WiFi's own DNS servers (the ones the
+ * hotspot handed out) itself, then connects to the address it got back, over the WiFi only.
+ *
+ * Certificates are checked exactly like a normal HTTPS connection; nothing here skips them.
+ */
+public final class Net {
+
+    public static final class Response {
+        public int code;
+        public String reason = "";
+        /** Header names in lower case. */
+        public final LinkedHashMap<String, List<String>> headers = new LinkedHashMap<>();
+        public byte[] body = new byte[0];
+        public URL url;
+
+        public String header(String name) {
+            List<String> v = headers.get(name.toLowerCase(Locale.ROOT));
+            return v == null || v.isEmpty() ? null : v.get(0);
+        }
+    }
+
+    private static final int CONNECT_MS = 10_000;
+    private static final int READ_MS = 20_000;
+    private static final int MAX_BODY = 20 * 1024 * 1024;
+    private static final long CACHE_MS = 120_000;
+    private static final SecureRandom RNG = new SecureRandom();
+
+    private static final class Cached { InetAddress[] addrs; long at; }
+    private static final Map<String, Cached> cache = Collections.synchronizedMap(new HashMap<String, Cached>());
+
+    private Net() { }
+
+    // ------------------------------------------------------------------ name lookups
+
+    /**
+     * Addresses for host on this network. With preferWifiDns, ask the WiFi's own DNS servers first
+     * (skipping Private DNS), then Android's normal lookup; otherwise the other way round.
+     */
+    public static InetAddress[] resolve(Context ctx, Network network, String host, boolean preferWifiDns)
+            throws UnknownHostException {
+        if (host == null || host.isEmpty()) throw new UnknownHostException("no host");
+        if (isIpLiteral(host)) return new InetAddress[]{InetAddress.getByName(host)};
+        String key = (network == null ? "default" : network.toString()) + "|" + host.toLowerCase(Locale.ROOT);
+        Cached c = cache.get(key);
+        if (c != null && System.currentTimeMillis() - c.at < CACHE_MS) return c.addrs;
+        InetAddress[] out = null;
+        if (preferWifiDns) out = wifiDns(ctx, network, host);
+        if (out == null) {
+            try {
+                out = network != null ? network.getAllByName(host) : InetAddress.getAllByName(host);
+            } catch (UnknownHostException e) {
+                if (!preferWifiDns) out = wifiDns(ctx, network, host);
+            }
+        }
+        if (out == null || out.length == 0) throw new UnknownHostException(host);
+        Cached n = new Cached();
+        n.addrs = out;
+        n.at = System.currentTimeMillis();
+        cache.put(key, n);
+        return out;
+    }
+
+    /** True if Android's normal lookup can't find host on this network (for example because of Private DNS). */
+    public static boolean systemLookupFails(Network network, String host) {
+        if (network == null || host == null || isIpLiteral(host)) return false;
+        try {
+            network.getAllByName(host);
+            return false;
+        } catch (UnknownHostException e) {
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static boolean isIpLiteral(String host) {
+        return host.indexOf(':') >= 0 || host.matches("\\d{1,3}(\\.\\d{1,3}){3}");
+    }
+
+    /** Plain DNS to the servers the hotspot handed out, sent over the WiFi only. Null if nothing came back. */
+    static InetAddress[] wifiDns(Context ctx, Network network, String host) {
+        if (ctx == null || network == null) return null;
+        ConnectivityManager cm = (ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) return null;
+        LinkProperties lp = cm.getLinkProperties(network);
+        if (lp == null) return null;
+        List<InetAddress> servers = new ArrayList<>(lp.getDnsServers());
+        if (servers.isEmpty()) return null;
+        // Try IPv4 servers first: hotspots usually only answer there.
+        Collections.sort(servers, new java.util.Comparator<InetAddress>() {
+            @Override public int compare(InetAddress a, InetAddress b) {
+                return (a instanceof Inet4Address ? 0 : 1) - (b instanceof Inet4Address ? 0 : 1);
+            }
+        });
+        for (int qtype : new int[]{1, 28}) { // A, then AAAA
+            for (InetAddress server : servers) {
+                for (int attempt = 0; attempt < 2; attempt++) {
+                    try {
+                        List<InetAddress> got = queryOnce(network, server, host, qtype);
+                        if (got != null && !got.isEmpty()) return got.toArray(new InetAddress[0]);
+                        if (got != null) break; // a real "no such name" answer: don't retry this server
+                    } catch (IOException ignored) { }
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Null on timeout, empty list on an answer without addresses. */
+    private static List<InetAddress> queryOnce(Network network, InetAddress server, String host, int qtype)
+            throws IOException {
+        DatagramSocket ds = new DatagramSocket();
+        try {
+            network.bindSocket(ds);
+            ds.setSoTimeout(2500);
+            int id = RNG.nextInt(0x10000);
+            byte[] q = buildQuery(id, host, qtype);
+            ds.send(new DatagramPacket(q, q.length, server, 53));
+            byte[] buf = new byte[4096];
+            long until = System.currentTimeMillis() + 2500;
+            while (System.currentTimeMillis() < until) {
+                DatagramPacket p = new DatagramPacket(buf, buf.length);
+                ds.receive(p);
+                if (!p.getAddress().equals(server) || p.getLength() < 12) continue;
+                List<InetAddress> r = parseAnswer(buf, p.getLength(), id, qtype);
+                if (r != null) return r;
+            }
+            return null;
+        } catch (java.net.SocketTimeoutException e) {
+            return null;
+        } finally {
+            ds.close();
+        }
+    }
+
+    static byte[] buildQuery(int id, String host, int qtype) throws IOException {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        b.write(id >> 8); b.write(id & 0xff);
+        b.write(0x01); b.write(0x00); // recursion desired
+        b.write(0); b.write(1);       // one question
+        for (int i = 0; i < 6; i++) b.write(0);
+        String h = host.endsWith(".") ? host.substring(0, host.length() - 1) : host;
+        for (String label : h.split("\\.")) {
+            byte[] l = java.net.IDN.toASCII(label).getBytes("US-ASCII");
+            if (l.length == 0 || l.length > 63) throw new IOException("bad name");
+            b.write(l.length);
+            b.write(l);
+        }
+        b.write(0);
+        b.write(qtype >> 8); b.write(qtype & 0xff);
+        b.write(0); b.write(1); // class IN
+        return b.toByteArray();
+    }
+
+    /** Addresses of the wanted type from a DNS reply; null if the reply isn't ours or is malformed. */
+    static List<InetAddress> parseAnswer(byte[] m, int len, int id, int qtype) {
+        try {
+            if (((m[0] & 0xff) << 8 | (m[1] & 0xff)) != id) return null;
+            if ((m[2] & 0x80) == 0) return null; // not a response
+            int rcode = m[3] & 0x0f;
+            int qd = (m[4] & 0xff) << 8 | (m[5] & 0xff);
+            int an = (m[6] & 0xff) << 8 | (m[7] & 0xff);
+            List<InetAddress> out = new ArrayList<>();
+            if (rcode != 0) return out;
+            int pos = 12;
+            for (int i = 0; i < qd; i++) { pos = skipName(m, pos, len); pos += 4; }
+            for (int i = 0; i < an && pos < len; i++) {
+                pos = skipName(m, pos, len);
+                int type = (m[pos] & 0xff) << 8 | (m[pos + 1] & 0xff);
+                int rdlen = (m[pos + 8] & 0xff) << 8 | (m[pos + 9] & 0xff);
+                pos += 10;
+                if (pos + rdlen > len) break;
+                if (type == qtype && ((type == 1 && rdlen == 4) || (type == 28 && rdlen == 16))) {
+                    byte[] a = new byte[rdlen];
+                    System.arraycopy(m, pos, a, 0, rdlen);
+                    out.add(InetAddress.getByAddress(a));
+                }
+                pos += rdlen;
+            }
+            return out;
+        } catch (RuntimeException | UnknownHostException e) {
+            return null;
+        }
+    }
+
+    private static int skipName(byte[] m, int pos, int len) {
+        while (pos < len) {
+            int l = m[pos] & 0xff;
+            if (l == 0) return pos + 1;
+            if ((l & 0xc0) == 0xc0) return pos + 2;
+            pos += l + 1;
+        }
+        throw new IndexOutOfBoundsException();
+    }
+
+    // ------------------------------------------------------------------ HTTP
+
+    /**
+     * One request, following up to maxRedirects redirects. With webCookies, cookies are read from and
+     * written to the WebView's cookie store, so the page and these requests share one session.
+     */
+    public static Response fetch(Context ctx, Network network, String method, URL url, Map<String, String> headers,
+                                 byte[] body, int maxRedirects, boolean webCookies) throws IOException {
+        String m = method.toUpperCase(Locale.ROOT);
+        for (int hop = 0; ; hop++) {
+            Response r = once(ctx, network, m, url, headers, body, webCookies);
+            String loc = r.header("location");
+            if (r.code >= 300 && r.code < 400 && r.code != 304 && loc != null && hop < maxRedirects) {
+                url = new URL(url, loc);
+                if (r.code == 303 || ((r.code == 301 || r.code == 302) && !m.equals("HEAD"))) {
+                    m = m.equals("HEAD") ? "HEAD" : "GET";
+                    body = null;
+                }
+                continue;
+            }
+            return r;
+        }
+    }
+
+    private static Response once(Context ctx, Network network, String method, URL url, Map<String, String> headers,
+                                 byte[] body, boolean webCookies) throws IOException {
+        String scheme = url.getProtocol().toLowerCase(Locale.ROOT);
+        boolean https = scheme.equals("https");
+        if (!https && !scheme.equals("http")) throw new IOException("unsupported scheme " + scheme);
+        String host = url.getHost();
+        int port = url.getPort() > 0 ? url.getPort() : (https ? 443 : 80);
+        InetAddress[] addrs = resolve(ctx, network, host, true);
+
+        Socket sock = null;
+        IOException last = null;
+        for (InetAddress a : addrs) {
+            try {
+                Socket s = network != null ? network.getSocketFactory().createSocket() : new Socket();
+                s.connect(new InetSocketAddress(a, port), CONNECT_MS);
+                sock = s;
+                break;
+            } catch (IOException e) {
+                last = e;
+            }
+        }
+        if (sock == null) throw last != null ? last : new IOException("couldn't connect to " + host);
+        try {
+            sock.setSoTimeout(READ_MS);
+            if (https) sock = tls(sock, host, port);
+
+            StringBuilder req = new StringBuilder();
+            String path = url.getFile();
+            if (path == null || path.isEmpty()) path = "/";
+            req.append(method).append(' ').append(path).append(" HTTP/1.1\r\n");
+            req.append("Host: ").append(host).append(url.getPort() > 0 ? ":" + url.getPort() : "").append("\r\n");
+            boolean hasAccept = false;
+            if (headers != null) for (Map.Entry<String, String> h : headers.entrySet()) {
+                String k = h.getKey(), v = h.getValue();
+                if (k == null || v == null || k.isEmpty()) continue;
+                if (k.indexOf('\r') >= 0 || k.indexOf('\n') >= 0 || v.indexOf('\r') >= 0 || v.indexOf('\n') >= 0) continue;
+                String lk = k.toLowerCase(Locale.ROOT);
+                if (lk.equals("host") || lk.equals("connection") || lk.equals("content-length")
+                        || lk.equals("transfer-encoding") || lk.equals("accept-encoding") || lk.equals("keep-alive")
+                        || lk.equals("proxy-connection") || lk.equals("upgrade") || lk.equals("te")
+                        || (webCookies && lk.equals("cookie"))) continue;
+                if (lk.equals("accept")) hasAccept = true;
+                req.append(k).append(": ").append(v).append("\r\n");
+            }
+            if (!hasAccept) req.append("Accept: */*\r\n");
+            if (webCookies) {
+                String ck = CookieManager.getInstance().getCookie(url.toString());
+                if (ck != null && !ck.isEmpty() && ck.indexOf('\r') < 0 && ck.indexOf('\n') < 0) {
+                    req.append("Cookie: ").append(ck).append("\r\n");
+                }
+            }
+            req.append("Accept-Encoding: gzip, deflate\r\n");
+            if (body != null || method.equals("POST") || method.equals("PUT") || method.equals("PATCH")) {
+                req.append("Content-Length: ").append(body == null ? 0 : body.length).append("\r\n");
+            }
+            req.append("Connection: close\r\n\r\n");
+            OutputStream out = sock.getOutputStream();
+            out.write(req.toString().getBytes("ISO-8859-1"));
+            if (body != null) out.write(body);
+            out.flush();
+
+            InputStream in = new BufferedInputStream(sock.getInputStream());
+            Response r = new Response();
+            r.url = url;
+            do {
+                r.headers.clear();
+                String status = readLine(in);
+                if (status == null) throw new IOException("empty reply from " + host);
+                String[] parts = status.split(" ", 3);
+                if (parts.length < 2 || !parts[0].startsWith("HTTP/")) throw new IOException("not an HTTP reply");
+                r.code = Integer.parseInt(parts[1].trim());
+                r.reason = parts.length > 2 ? parts[2].trim() : "";
+                String line;
+                while ((line = readLine(in)) != null && !line.isEmpty()) {
+                    int c = line.indexOf(':');
+                    if (c <= 0) continue;
+                    String k = line.substring(0, c).trim().toLowerCase(Locale.ROOT);
+                    String v = line.substring(c + 1).trim();
+                    List<String> l = r.headers.get(k);
+                    if (l == null) { l = new ArrayList<>(); r.headers.put(k, l); }
+                    l.add(v);
+                }
+            } while (r.code >= 100 && r.code < 200);
+
+            if (webCookies) {
+                List<String> sc = r.headers.get("set-cookie");
+                if (sc != null) for (String v : sc) CookieManager.getInstance().setCookie(url.toString(), v);
+            }
+
+            boolean noBody = method.equals("HEAD") || r.code == 204 || r.code == 304;
+            byte[] raw;
+            if (noBody) raw = new byte[0];
+            else if ("chunked".equalsIgnoreCase(r.header("transfer-encoding"))) raw = readChunked(in);
+            else if (r.header("content-length") != null) {
+                long n;
+                try { n = Long.parseLong(r.header("content-length").trim()); } catch (NumberFormatException e) { n = -1; }
+                raw = n >= 0 ? readExactly(in, n) : readAll(in);
+            } else raw = readAll(in);
+
+            String enc = r.header("content-encoding");
+            if (enc != null && raw.length > 0) {
+                enc = enc.trim().toLowerCase(Locale.ROOT);
+                if (enc.equals("gzip") || enc.equals("x-gzip")) raw = readAll(new GZIPInputStream(new java.io.ByteArrayInputStream(raw)));
+                else if (enc.equals("deflate")) raw = readAll(new InflaterInputStream(new java.io.ByteArrayInputStream(raw)));
+                r.headers.remove("content-encoding");
+            }
+            r.body = raw;
+            return r;
+        } finally {
+            try { sock.close(); } catch (IOException ignored) { }
+        }
+    }
+
+    private static Socket tls(Socket plain, String host, int port) throws IOException {
+        SSLSocketFactory f = (SSLSocketFactory) SSLSocketFactory.getDefault();
+        SSLSocket s = (SSLSocket) f.createSocket(plain, host, port, true);
+        if (!isIpLiteral(host)) {
+            SSLParameters p = s.getSSLParameters();
+            List<SNIServerName> names = new ArrayList<>();
+            names.add(new SNIHostName(host));
+            p.setServerNames(names);
+            s.setSSLParameters(p);
+        }
+        s.startHandshake();
+        if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(host, s.getSession())) {
+            s.close();
+            throw new SSLPeerUnverifiedException("certificate doesn't match " + host);
+        }
+        return s;
+    }
+
+    private static String readLine(InputStream in) throws IOException {
+        StringBuilder sb = new StringBuilder();
+        int c;
+        while ((c = in.read()) != -1) {
+            if (c == '\n') break;
+            if (c != '\r') sb.append((char) c);
+            if (sb.length() > 65536) throw new IOException("header line too long");
+        }
+        if (c == -1 && sb.length() == 0) return null;
+        return sb.toString();
+    }
+
+    private static byte[] readChunked(InputStream in) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        while (true) {
+            String line = readLine(in);
+            if (line == null) break;
+            int semi = line.indexOf(';');
+            String hex = (semi >= 0 ? line.substring(0, semi) : line).trim();
+            if (hex.isEmpty()) continue;
+            int n;
+            try { n = Integer.parseInt(hex, 16); } catch (NumberFormatException e) { throw new IOException("bad chunk"); }
+            if (n == 0) {
+                String t;
+                while ((t = readLine(in)) != null && !t.isEmpty()) { /* trailers */ }
+                break;
+            }
+            if (out.size() + n > MAX_BODY) throw new IOException("page too large");
+            out.write(readExactly(in, n));
+            readLine(in);
+        }
+        return out.toByteArray();
+    }
+
+    private static byte[] readExactly(InputStream in, long n) throws IOException {
+        if (n > MAX_BODY) throw new IOException("page too large");
+        byte[] b = new byte[(int) n];
+        int off = 0;
+        while (off < n) {
+            int r = in.read(b, off, (int) n - off);
+            if (r < 0) break;
+            off += r;
+        }
+        if (off < n) {
+            byte[] t = new byte[off];
+            System.arraycopy(b, 0, t, 0, off);
+            return t;
+        }
+        return b;
+    }
+
+    private static byte[] readAll(InputStream in) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buf = new byte[16384];
+        int n;
+        while ((n = in.read(buf)) > 0) {
+            out.write(buf, 0, n);
+            if (out.size() > MAX_BODY) throw new IOException("page too large");
+        }
+        return out.toByteArray();
+    }
+}
