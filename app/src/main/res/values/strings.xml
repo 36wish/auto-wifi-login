@@ -90,8 +90,6 @@
     <string name="h_signin">Sign-in</string>
     <string name="h_phone">Phone</string>
     <string name="h_about">About</string>
-    <string name="sw_terms">Accept terms for me</string>
-    <string name="sw_terms_sub">Agrees to each network\'s terms. Marketing boxes stay unticked.</string>
     <string name="sw_notify">Tell me when I\'m signed in</string>
     <string name="row_battery">Run in the background</string>
     <string name="row_battery_ok">Allowed</string>
@@ -118,11 +116,15 @@
     <string name="help_email_title">Made-up email addresses</string>
     <string name="help_email">With an email domain set, the app makes up addresses like hiltonhotels.k3x9qa@mydomain.com and gives those to login pages instead of your real email. This works best with a domain that accepts mail sent to any address.\n\nWith \"New address every time\" on, every connection gets a fresh address, so pages are less likely to treat you as a returning guest. Turn it off to use one address per network.\n\nMany login pages also recognise the phone itself, so a new address won\'t always make you a new guest. In your phone\'s WiFi settings, choosing a randomized MAC address for that network can help.</string>
     <string name="help_terms_title">\"I agree\" boxes</string>
-    <string name="help_terms">Most WiFi login pages have an \"I agree to the terms\" box or an Accept button. With \"Accept terms for me\" on, the app ticks and presses those for you, which means agreeing to each network\'s terms on your behalf. Without it, most pages can\'t be finished automatically.\n\nNewsletter and marketing boxes are always left unticked.</string>
+    <string name="help_terms">Most WiFi login pages have an \"I agree to the terms\" box or an Accept button. The app always ticks and presses those for you, which means it agrees to each network\'s terms on your behalf. This is built in and can\'t be turned off, because without it most pages can\'t be finished automatically.
+
+Newsletter and marketing boxes are always left unticked.</string>
     <string name="help_failures_title">Pages it couldn\'t get through</string>
     <string name="help_failures">When the app gets stuck on a login page, it keeps a copy of the page with what it tried and why it stopped. If you then finish the login yourself, your steps are added.\n\nThese copies stay on this phone until you export them. Export them as a zip from the Networks page to look at later or to help improve the app. The newest 30 are kept.</string>
     <string name="help_background_title">Running in the background</string>
-    <string name="help_background">Some phones stop apps in the background to save battery. If sign-in stops working after a while, open Settings, then Run in the background, and allow it. On some phones this is under Settings, Apps, WiFi Autologin, Battery, Unrestricted.</string>
+    <string name="help_background">Some phones stop apps in the background to save battery. If sign-in stops working after a while, open Settings, then Run in the background, and allow it. On some phones this is under Settings, Apps, WiFi Autologin, Battery, Unrestricted.
+
+While the app watches for login pages, Android requires it to show a notification. The app keeps it minimised and silent, but Android still shows it. To hide it, open Settings, then Watching notification, and turn it off. The app keeps working. A separate \"Signing in\" notification appears only while the app is working on a login page.</string>
     <string name="help_names_title">WiFi names</string>
     <string name="help_names">Android only tells apps the WiFi name when they have location permission. The app uses it only to label networks, and sign-in works either way.</string>
     <string name="help_limits_title">What it can\'t do</string>
@@ -140,19 +142,19 @@
     <string name="checking">Checking the WiFi…</string>
     <string name="turn_on_first">Turn on auto sign-in first</string>
     <string name="battery_fallback">Open Settings, Apps, WiFi Autologin, Battery, and choose Unrestricted.</string>
-    <string name="terms_dialog_title">Accept login page terms for you?</string>
-    <string name="terms_dialog_body">Most WiFi login pages have an \"I agree to the terms\" box or an Accept button. If you allow it, the app ticks and presses those for you, which means agreeing to each network\'s terms on your behalf. Marketing and newsletter boxes are always left unticked. You can change this any time in Settings.</string>
-    <string name="terms_dialog_yes">Allow</string>
-    <string name="terms_dialog_no">Not now</string>
 
     <!-- Notifications -->
-    <string name="ch_watch">WiFi watcher</string>
+    <string name="ch_watch">Watching WiFi (can be turned off)</string>
+    <string name="ch_activity">Signing in</string>
+    <string name="signing_in_title">Login page found on %1$s</string>
+    <string name="signing_in_text">Signing in for you…</string>
+    <string name="row_watch_notif">Watching notification</string>
+    <string name="row_watch_notif_sub">Android needs it while the app watches. Tap to hide it.</string>
     <string name="ch_result">Signed in</string>
     <string name="ch_needs_you">Login needs you</string>
     <string name="watching_title">Watching WiFi for login pages</string>
     <string name="watching_idle">Waiting for a WiFi network with a login page</string>
     <string name="watching_online">WiFi is online</string>
-    <string name="watching_solving">Signing in to %1$s…</string>
     <string name="watching_no_internet">%1$s has no internet right now</string>
     <string name="signed_in_title">Signed in to %1$s</string>
     <string name="signed_in_text">The WiFi login page was completed for you.</string>

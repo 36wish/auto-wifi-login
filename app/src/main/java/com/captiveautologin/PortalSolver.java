@@ -631,7 +631,7 @@ public final class PortalSolver {
                 case "password": text = "it asks for a password"; break;
                 case "code": text = "it asks for a code or voucher" + (label.isEmpty() ? "" : " (" + label + ")"); break;
                 case "payment": text = "it asks for payment"; break;
-                case "terms": text = "it has a terms box, and auto-accepting terms is off"; break;
+                case "terms": text = "it has a terms box it couldn't tick"; break;
                 case "info": text = "it asks for: " + label; break;
                 default: text = kind;
             }
@@ -717,7 +717,7 @@ public final class PortalSolver {
         }
     }
 
-    /** No window to show dialogs in, so answer them: alerts are dismissed, confirms follow the terms setting. */
+    /** No window to show dialogs in, so answer them: alerts are dismissed, confirms are accepted (terms are always accepted). */
     private final class HeadlessChrome extends WebChromeClient {
         @Override public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
             status("Page alert: " + message);

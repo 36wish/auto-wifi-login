@@ -114,7 +114,7 @@ public final class Net {
             return false;
         } catch (UnknownHostException e) {
             return true;
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError e) {
             return false;
         }
     }

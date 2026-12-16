@@ -34,8 +34,8 @@ public final class Store {
     public boolean isEnabled() { return p.getBoolean("enabled", false); }
     public void setEnabled(boolean v) { p.edit().putBoolean("enabled", v).apply(); }
 
-    public boolean acceptTerms() { return p.getBoolean("acceptTerms", false); }
-    public void setAcceptTerms(boolean v) { p.edit().putBoolean("acceptTerms", v).apply(); }
+    /** Accepting each network's terms is built in and can't be turned off. */
+    public boolean acceptTerms() { return true; }
 
     public boolean notifySuccess() { return p.getBoolean("notifySuccess", true); }
     public void setNotifySuccess(boolean v) { p.edit().putBoolean("notifySuccess", v).apply(); }

@@ -80,6 +80,7 @@ public final class MonitorService extends Service {
         if (solver != null) solver.stop(PortalSolver.Outcome.ABORTED, "service stopped");
         main.removeCallbacksAndMessages(null);
         bg.shutdownNow();
+        Notifier.cancelSigningIn(this);
         store.log("Stopped watching WiFi");
         super.onDestroy();
     }
@@ -175,7 +176,7 @@ public final class MonitorService extends Service {
         if (solver != null) return;
         if (PortalSolver.isBusy()) { store.log("Login page already open on screen; not starting a background attempt"); return; }
         final String name = ssid.isEmpty() ? "WiFi" : ssid;
-        Notifier.update(this, getString(R.string.watching_solving, name));
+        Notifier.signingIn(this, name);
         solving = network;
         solver = new PortalSolver(this, network, ssid, url, true, null, new PortalSolver.Listener() {
             @Override public void onStatus(String msg) { }
@@ -184,6 +185,7 @@ public final class MonitorService extends Service {
             @Override public void onDone(PortalSolver.Outcome outcome, String detail) {
                 solver = null;
                 solving = null;
+                Notifier.cancelSigningIn(MonitorService.this);
                 switch (outcome) {
                     case SUCCESS:
                         store.log("Signed in to " + name);

@@ -13,7 +13,7 @@ Four pages behind a bottom navigation bar, in a Material 3 style with light and 
   open setup steps, counts, and recent activity.
 - **Networks:** networks it has learned, and login pages it couldn't get through, with export as zip.
 - **Details:** what login forms may ask for, plus the email domain for made-up addresses. Saved as you type.
-- **Settings:** accepting terms, notifications, background running, WiFi names, the activity log and version.
+- **Settings:** notifications, hiding the watching notification, background running, WiFi names, the activity log and version.
 
 Longer explanations live on a separate How it works page, opened from the help button or a Learn more link.
 
@@ -28,7 +28,7 @@ Longer explanations live on a separate How it works page, opened from the help b
    `assets/solver.js` reads the page and does one round of work:
    - fills name / email / phone / room number / surname / postcode / company from your saved details,
      recognised from labels, placeholders, names and autocomplete hints in about 15 languages;
-   - ticks "I agree to the terms" boxes (only if you allowed it) and never ticks newsletter or marketing boxes;
+   - ticks "I agree to the terms" boxes (always; this is built in) and never ticks newsletter or marketing boxes;
    - picks the free option when a page offers free vs paid;
    - scores every button or link (Connect, Accept, Continue, Log in, Get online, 连接, Conectar, Verbinden, ...)
      and presses the best one, steering away from Buy, Premium, Decline, social logins, SMS and Terms links;
@@ -116,4 +116,5 @@ inflation errors and shows light and dark mode without a phone.
 - It never clicks through HTTPS certificate warnings, which also protects you from fake hotspots.
 - Login pages change; if a remembered recipe stops working, the app falls back to its normal
   guessing, and "Forget all networks" clears memory.
-- Accepting terms is off until you allow it. With it on, the app agrees to each network's terms for you.
+- The app always agrees to each network's terms for you; this can't be turned off.
+- Android requires a notification while the app watches in the background. It sits in a minimised, silent channel, and you can turn that channel off from Settings > Watching notification without stopping the app. A separate "Signing in" channel shows only while a login page is being worked on.

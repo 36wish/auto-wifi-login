@@ -9,21 +9,31 @@ import android.content.Intent;
 import android.net.Network;
 
 final class Notifier {
-    static final String CH_WATCH = "watch";
+    static final String CH_WATCH = "watch_quiet";
+    static final String CH_WATCH_OLD = "watch";
+    static final String CH_ACTIVITY = "signing_in";
     static final String CH_RESULT = "result";
     static final String CH_NEEDS_YOU = "needs_you";
     static final int ID_WATCH = 1;
     static final int ID_RESULT = 2;
     static final int ID_NEEDS_YOU = 3;
+    static final int ID_ACTIVITY = 4;
 
     private Notifier() { }
 
     static void createChannels(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm == null) return;
+        // A fresh channel id, so the watcher starts minimised even if the old channel was changed.
+        nm.deleteNotificationChannel(CH_WATCH_OLD);
         NotificationChannel watch = new NotificationChannel(CH_WATCH, c.getString(R.string.ch_watch), NotificationManager.IMPORTANCE_MIN);
         watch.setShowBadge(false);
+        watch.setSound(null, null);
+        watch.enableVibration(false);
         nm.createNotificationChannel(watch);
+        NotificationChannel act = new NotificationChannel(CH_ACTIVITY, c.getString(R.string.ch_activity), NotificationManager.IMPORTANCE_LOW);
+        act.setShowBadge(false);
+        nm.createNotificationChannel(act);
         nm.createNotificationChannel(new NotificationChannel(CH_RESULT, c.getString(R.string.ch_result), NotificationManager.IMPORTANCE_LOW));
         nm.createNotificationChannel(new NotificationChannel(CH_NEEDS_YOU, c.getString(R.string.ch_needs_you), NotificationManager.IMPORTANCE_HIGH));
     }
@@ -31,19 +41,46 @@ final class Notifier {
     static Notification watching(Context c, String text) {
         PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        return new Notification.Builder(c, CH_WATCH)
+        Notification.Builder b = new Notification.Builder(c, CH_WATCH)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(c.getString(R.string.watching_title))
                 .setContentText(text)
                 .setContentIntent(open)
                 .setOngoing(true)
                 .setShowWhen(false)
-                .build();
+                .setOnlyAlertOnce(true)
+                .setCategory(Notification.CATEGORY_SERVICE)
+                .setVisibility(Notification.VISIBILITY_SECRET);
+        return b.build();
     }
 
     static void update(Context c, String text) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm != null) nm.notify(ID_WATCH, watching(c, text));
+    }
+
+    /** Shown only while a login page is being worked on. */
+    static void signingIn(Context c, String name) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (nm == null) return;
+        PendingIntent open = PendingIntent.getActivity(c, 2, new Intent(c, MainActivity.class),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification n = new Notification.Builder(c, CH_ACTIVITY)
+                .setSmallIcon(R.drawable.ic_stat)
+                .setContentTitle(c.getString(R.string.signing_in_title, name))
+                .setContentText(c.getString(R.string.signing_in_text))
+                .setProgress(0, 0, true)
+                .setContentIntent(open)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setCategory(Notification.CATEGORY_PROGRESS)
+                .build();
+        nm.notify(ID_ACTIVITY, n);
+    }
+
+    static void cancelSigningIn(Context c) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (nm != null) nm.cancel(ID_ACTIVITY);
     }
 
     static void success(Context c, String name) {

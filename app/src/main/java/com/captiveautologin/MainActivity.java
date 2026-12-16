@@ -70,7 +70,7 @@ public final class MainActivity extends Activity {
     private final ImageView[] navIcons = new ImageView[4];
     private final TextView[] navLabels = new TextView[4];
 
-    private Switch swEnabled, swTerms, swNotify, swEmailEach;
+    private Switch swEnabled, swNotify, swEmailEach;
     private EditText domainField;
 
     @Override protected void onCreate(Bundle b) {
@@ -201,7 +201,6 @@ public final class MainActivity extends Activity {
         swEnabled.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton v, boolean on) {
                 if (binding) return;
-                if (on && !store.acceptTerms() && !store.isEnabled()) askAboutTerms();
                 store.setEnabled(on);
                 if (on) MonitorService.start(MainActivity.this); else MonitorService.stop(MainActivity.this);
                 refreshHome();
@@ -458,10 +457,9 @@ public final class MainActivity extends Activity {
     // ---------------------------------------------------------------- settings
 
     private void setUpSettings() {
-        swTerms = findViewById(R.id.sw_terms);
         swNotify = findViewById(R.id.sw_notify);
-        Ui.click(findViewById(R.id.row_terms), new Runnable() {
-            @Override public void run() { store.setAcceptTerms(!store.acceptTerms()); refreshSettings(); }
+        Ui.click(findViewById(R.id.row_watch_notif), new Runnable() {
+            @Override public void run() { openWatchChannelSettings(); }
         });
         Ui.click(findViewById(R.id.row_notify), new Runnable() {
             @Override public void run() { store.setNotifySuccess(!store.notifySuccess()); refreshSettings(); }
@@ -494,7 +492,6 @@ public final class MainActivity extends Activity {
     }
 
     private void refreshSettings() {
-        swTerms.setChecked(store.acceptTerms());
         swNotify.setChecked(store.notifySuccess());
         ((TextView) findViewById(R.id.sub_battery)).setText(
                 batteryUnrestricted() ? R.string.row_battery_ok : R.string.row_battery_no);
@@ -555,15 +552,15 @@ public final class MainActivity extends Activity {
         } catch (RuntimeException ignored) { }
     }
 
-    private void askAboutTerms() {
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.terms_dialog_title)
-                .setMessage(R.string.terms_dialog_body)
-                .setPositiveButton(R.string.terms_dialog_yes, new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) { store.setAcceptTerms(true); refresh(); }
-                })
-                .setNegativeButton(R.string.terms_dialog_no, null)
-                .show();
+    private void openWatchChannelSettings() {
+        Notifier.createChannels(this);
+        try {
+            startActivity(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, Notifier.CH_WATCH));
+        } catch (RuntimeException e) {
+            openAppSettings();
+        }
     }
 
     private void refreshSoon() {
