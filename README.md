@@ -71,6 +71,13 @@ sudo apt install aapt dalvik-exchange zipalign apksigner openjdk-17-jdk
 bash tools/build-apk.sh        # -> /tmp/cpa-build/WiFiAutologin.apk
 ```
 
+**Automatic builds (GitHub Actions):** every push to `main` runs the solver tests, then builds and signs
+the APK; download it from the run's *Artifacts*. Each build gets a higher version code, so it installs over
+the last one. One-time setup in the repo's *Settings > Secrets and variables > Actions*:
+
+- `SIGNING_KEYSTORE_BASE64`: the keystore as base64 (`base64 -w0 signing.keystore`)
+- `SIGNING_KEYSTORE_PASSWORD`: the keystore password
+
 **Solver tests** (runs `solver.js` against 17 sample portal pages in jsdom):
 
 ```

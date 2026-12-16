@@ -1,0 +1,60 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test the page solver
+        working-directory: tools/test-solver
+        run: |
+          npm install --no-audit --no-fund
+          npm test
+
+      - name: Install Android build tools (Ubuntu packages)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y aapt dalvik-exchange zipalign apksigner
+
+      - name: Cache the Android framework jar
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/cpa
+          key: android-all-34-robolectric-10818077
+
+      - name: Restore the signing key from secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::Add the SIGNING_KEYSTORE_BASE64 and SIGNING_KEYSTORE_PASSWORD secrets (see README, Automatic builds)."
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/signing.keystore"
+
+      - name: Build and sign
+        env:
+          KEYSTORE: ${{ runner.temp }}/signing.keystore
+          KS_PASS: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          OUT_DIR: ${{ runner.temp }}/out
+        run: |
+          export VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
+          export VERSION_NAME="1.3.${GITHUB_RUN_NUMBER}"
+          bash tools/build-apk.sh
+          mv "$OUT_DIR/WiFiAutologin.apk" "WiFiAutologin-$VERSION_NAME.apk"
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/signing.keystore"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WiFiAutologin-apk
+          path: WiFiAutologin-*.apk
+          if-no-files-found: error

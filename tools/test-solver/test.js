@@ -103,3 +103,4 @@ t('styled hidden checkbox with label', `
  <button id=g>Continue</button>`,
  (r, w) => v(w,'#k').checked && r.clicked.id === 'g');
 console.log(fail ? fail + ' FAILED' : 'ALL PASSED (extra)');
+process.exitCode = fail ? 1 : 0;
