@@ -34,6 +34,10 @@ Longer explanations live on a separate How it works page, opened from the help b
      and presses the best one, steering away from Buy, Premium, Decline, social logins, SMS and Terms links;
    - submits the form if there is no button.
    It repeats on each new page and probes the network every few seconds until it is online.
+   - **Redirect pages:** a "redirecting..." page (CoovaChilli's `coova.html?loginurl=...`, meta refresh)
+     that hasn't moved on after a few seconds is followed by hand, to its `loginurl` or refresh target.
+   - **Guest registration:** if a page asks for a password but has a Register / Sign up link, the solver
+     follows it and completes the guest sign-up with the made-up email instead of stopping.
    - **Email from your own domain:** set only an email domain (e.g. `mydomain.com`) and the app makes up
      the part before the @ for you, such as `hiltonhotels.k3x9qa@mydomain.com`. By default every
      connection gets a brand-new address; switch "New address every time I connect" off to keep one fixed
@@ -43,6 +47,9 @@ Longer explanations live on a separate How it works page, opened from the help b
 4. **Hand over.** If a page needs a password, a voucher or SMS code, payment, or information it doesn't
    have, you get a "needs you" notification. Tapping it opens the page; whatever you tap and type there
    (except passwords) is recorded, so the next visit is automatic.
+
+   Any page that hasn't started showing after 7 seconds (usually a name lookup stuck behind Private
+   DNS) is reloaded straight through the WiFi. Private DNS set to a fixed provider turns this on from the start.
 
 5. **Keep the failures.** Every page it gets stuck on is saved on the phone (newest 30): the HTML of each
    page reached, what the solver saw and pressed each round, and why it stopped. If you then finish the

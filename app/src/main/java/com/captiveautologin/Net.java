@@ -119,7 +119,41 @@ public final class Net {
         }
     }
 
-    private static boolean isIpLiteral(String host) {
+    /** Like systemLookupFails, but a lookup that hasn't answered within waitMs also counts as failing. */
+    public static boolean systemLookupFailsWithin(final Network network, final String host, long waitMs) {
+        if (network == null || host == null || isIpLiteral(host)) return false;
+        final boolean[] res = {false};
+        final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+        Thread t = new Thread(new Runnable() {
+            @Override public void run() {
+                res[0] = systemLookupFails(network, host);
+                latch.countDown();
+            }
+        }, "lookup-check");
+        t.setDaemon(true);
+        t.start();
+        try {
+            if (!latch.await(waitMs, java.util.concurrent.TimeUnit.MILLISECONDS)) return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+        return res[0];
+    }
+
+    /** True when Private DNS is set to a named provider, which hotspots usually block before you log in. */
+    public static boolean privateDnsStrict(Context ctx, Network network) {
+        if (ctx == null || network == null || android.os.Build.VERSION.SDK_INT < 28) return false;
+        try {
+            ConnectivityManager cm = (ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
+            LinkProperties lp = cm == null ? null : cm.getLinkProperties(network);
+            return lp != null && lp.getPrivateDnsServerName() != null;
+        } catch (RuntimeException | LinkageError e) {
+            return false;
+        }
+    }
+
+    static boolean isIpLiteral(String host) {
         return host.indexOf(':') >= 0 || host.matches("\\d{1,3}(\\.\\d{1,3}){3}");
     }
 

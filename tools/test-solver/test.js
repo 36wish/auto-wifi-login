@@ -4,7 +4,7 @@ const src = fs.readFileSync(process.argv[2], 'utf8');
 const profile = { firstName: 'Felix', lastName: 'Lee', fullName: 'Felix Lee', email: 'f@example.com', phone: '021000000', room: '512', zip: '', company: '' };
 
 function run(html, cfg) {
-  const dom = new JSDOM(html, { runScripts: 'dangerously', url: 'http://portal.example.net/login' });
+  const dom = new JSDOM(html, { runScripts: 'dangerously', url: (cfg && cfg.__url) || 'http://portal.example.net/login' });
   const w = dom.window;
   w.__clicks = [];
   w.document.addEventListener('click', e => w.__clicks.push((e.target.innerText || e.target.textContent || e.target.value || '').trim()), true);
@@ -103,4 +103,35 @@ t('styled hidden checkbox with label', `
  <button id=g>Continue</button>`,
  (r, w) => v(w,'#k').checked && r.clicked.id === 'g');
 console.log(fail ? fail + ' FAILED' : 'ALL PASSED (extra)');
+process.exitCode = fail ? 1 : 0;
+
+const COOVA = 'http://10.10.0.1:3990/www/coova.html?loginurl=https%3a%2f%2flogin.hotspot.example%2f%3fres%3dnotyet%26uamip%3d10.10.0.1%26userurl%3dhttp%253a%252f%252fconnectivitycheck.gstatic.com%252fgenerate_204';
+const COOVA_HTML = `<html><head><title>Coova</title><meta http-equiv="refresh" content="7; URL=/prelogin"></head>
+ <body><p><a href="#" onclick="return false;"><img src="logo.jpg" alt=""></a><br><small>redirecting...</small></p></body></html>`;
+t('redirect page: waits on the first look', COOVA_HTML, (r) => !r.follow && !r.clicked, { __url: COOVA, idle: 0 });
+t('redirect page: follows loginurl when stuck', COOVA_HTML,
+ (r) => r.follow === 'https://login.hotspot.example/?res=notyet&uamip=10.10.0.1&userurl=http%3a%2f%2fconnectivitycheck.gstatic.com%2fgenerate_204',
+ { __url: COOVA, idle: 1 });
+t('redirect page: meta refresh when no login address', `<html><head><meta http-equiv="Refresh" content="5; url=/prelogin"></head><body>Please wait</body></html>`,
+ (r) => r.follow === 'http://10.10.0.1:3990/prelogin', { __url: 'http://10.10.0.1:3990/www/wait.html', idle: 1 });
+t('password page with Register link registers instead', `
+ <form><input name=username placeholder=Username><input type=password name=pw placeholder=Password>
+ <label><input type=checkbox name=t> I accept the terms and conditions</label><button>Sign in</button></form>
+ <p>Don't have an account? <a href="#" id=reg>Register</a></p><a href="#">Sign in with Facebook</a>`,
+ (r) => r.clicked && r.clicked.id === 'reg' && r.register && !r.mustStop);
+t('password page with only social sign-up still stops', `
+ <form><input name=user placeholder=Username><input type=password name=pw><button>Sign in</button></form><a href="#">Sign up with Google</a>`,
+ (r) => r.mustStop && !r.clicked);
+t('voucher page with Register link still stops', `
+ <form><label>Access code</label><input name=code required><button>Connect</button></form><a href="#">Register</a>`,
+ (r) => r.mustStop && !r.clicked);
+t('guest register page: fills email, ticks terms, presses Register', `
+ <form id=rf><label>Username</label><input id=email_input name=username placeholder="Email">
+ <label><input type=checkbox name=accept_terms> I accept the terms and conditions</label>
+ <button type=submit id=rb>Register</button></form><a href="#">Back</a>`,
+ (r, w) => v(w,'#email_input').value === 'f@example.com' && v(w,'[name=accept_terms]').checked && r.clicked && r.clicked.id === 'rb');
+t('"Already registered? Log in" is not a register link', `
+ <form><input name=user placeholder=Username><input type=password name=pw><button>Sign in</button></form><a href="#">Already registered? Log in</a>`,
+ (r) => r.mustStop && !r.clicked);
+console.log(fail ? fail + ' FAILED' : 'ALL PASSED (1.8)');
 process.exitCode = fail ? 1 : 0;

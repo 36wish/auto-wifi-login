@@ -3,8 +3,10 @@
  * The Java side calls it repeatedly (after each page load / click) until the probe says we're online.
  *
  * Input (cfg):  { profile:{firstName,lastName,fullName,email,phone,room,zip,company},
- *                 acceptTerms:bool, act:bool, recipe:{ "host/path":[actions] } | null, avoid:[descriptorKey] }
- * Output:       { url, title, success, actions:[...], clicked, blockers:[...], candidates:[...] }
+ *                 acceptTerms:bool, act:bool, recipe:{ "host/path":[actions] } | null, avoid:[descriptorKey],
+ *                 idle:int (rounds on this page with nothing done) }
+ * Output:       { url, title, success, actions:[...], clicked, blockers:[...], candidates:[...],
+ *                 follow?:url (a redirect page that didn't move on), register?:true }
  */
 (function (cfg) {
   'use strict';
@@ -153,6 +155,33 @@
       el.dispatchEvent(new Event('change', { bubbles: true }));
       el.dispatchEvent(new Event('input', { bubbles: true }));
     }
+  }
+
+  // Where a redirect page wants to go: a login address in the page's own query string, or its meta refresh.
+  function redirectTarget() {
+    var here = location.href.split('#')[0];
+    var names = ['loginurl', 'login_url', 'redirect', 'redirect_url', 'redirecturl', 'redirect_uri', 'url', 'dst',
+                 'continue', 'target', 'next', 'return_url', 'returnurl'];
+    var found = null;
+    try {
+      var q = new URL(here).searchParams;
+      q.forEach(function (v, k) {
+        if (found || names.indexOf(k.toLowerCase()) < 0) return;
+        v = (v || '').trim();
+        if (!/^https?:\/\//i.test(v) || v.split('#')[0] === here) return;
+        var u = new URL(v);
+        // Not the phone's own "am I online?" address (it often rides along as userurl).
+        if (/generate_204|connectivitycheck|captive\.apple\.com|msftconnecttest|nmcheck|hotspot-detect/i.test(u.host + u.pathname)) return;
+        found = v;
+      });
+    } catch (e) { }
+    if (found) return found;
+    var meta = document.querySelector('meta[http-equiv="refresh" i]');
+    var m = meta && /url\s*=\s*['"]?([^'"\s]+)/i.exec(meta.getAttribute('content') || '');
+    if (m) {
+      try { var u = new URL(m[1], here).href; if (u.split('#')[0] !== here) return u; } catch (e) { }
+    }
+    return null;
   }
 
   // ---------- vocabulary (normalised: lowercase, no accents) ----------
@@ -316,6 +345,9 @@
   });
 
   // ---------- 4. choose what to press ----------
+  var REGISTER = /register|registration|sign ?up|create (an |your )?account|new user|guest (access|login|registration)|registrieren|registrarse|registrate|inscri|iscriviti|cadastr|注册|登録|가입|регистрац/;
+  var SOCIAL = /facebook|google|apple|twitter|linkedin|instagram|wechat|weixin|line|kakao|microsoft/;
+  var passwordOnPage = all('input[type=password]').some(visible);
   var clickables = all('button,input[type=submit],input[type=button],input[type=image],a[href],a[onclick],' +
                        '[role=button],[onclick],div[class*=btn],span[class*=btn],div[class*=button],span[class*=button]');
   var seen = [];
@@ -339,7 +371,11 @@
     var strong = STRONG.test(t), medium = MEDIUM.test(t);
     if (strong) s += 12; else if (medium) s += 7;
     else if (STRONG.test(meta)) s += 6; else if (MEDIUM.test(meta)) s += 4;
-    if (HARD_NEG.test(t) || (!t && HARD_NEG.test(meta))) s -= 40;
+    // A "Register" button on a form we just filled (no password asked) is how guest sign-up pages finish.
+    var registerSubmit = REGISTER.test(t) && !SOCIAL.test(t) && !passwordOnPage && el.form && filledSomething &&
+        !/\bpay\b|buy|premium|purchase|upgrade|cancel|back/.test(t);
+    if (registerSubmit) s += 9;
+    else if (HARD_NEG.test(t) || (!t && HARD_NEG.test(meta))) s -= 40;
     if (SOFT_NEG.test(t) && !strong && !medium) s -= 15;
     if (SOFT_NEG.test(t) && tag === 'a' && /terms|conditions|policy|privacy/.test(t) && !/accept|agree/.test(t)) s -= 15;
 
@@ -369,10 +405,31 @@
 
   // Blockers only matter if we can't move forward without them.
   var hard = out.blockers.filter(function (b) { return b.kind === 'password' || b.kind === 'code' || b.kind === 'payment'; });
+
+  // A password box with a "Register" link next to it: guest WiFi often lets you register with just an email.
+  var onlyPassword = hard.length > 0 && hard.every(function (b) { return b.kind === 'password'; });
+  if (onlyPassword && !replayClick) {
+    var reg = null;
+    clickables.forEach(function (el) {
+      if (reg || !visible(el) || el.disabled) return;
+      var t = norm((el.innerText || el.textContent || '') + ' ' + (el.value || '') + ' ' + (el.getAttribute('aria-label') || ''));
+      if (!t || t.length > 60) return;
+      if (!REGISTER.test(t) || SOCIAL.test(t) || /already|log ?in|sign ?in|forgot|reset/.test(t) || /\bpay\b|buy|premium|purchase|upgrade/.test(t)) return;
+      if (avoid.indexOf(dkey(descriptor(el))) >= 0) return;
+      reg = el;
+    });
+    if (reg) { target = reg; how = 'click'; hard = []; out.register = true; }
+  }
   if (needsInfo.length) out.blockers.push({ kind: 'info', label: needsInfo.slice(0, 3).join(', ') });
   var mustStop = hard.length > 0 && !(target && STRONG.test(norm(target.innerText || target.value || '')) &&
                                       !hard.some(function (b) { return b.kind === 'payment'; }));
   if (out.blockers.some(function (b) { return b.kind === 'terms'; })) mustStop = true; // user said don't accept terms
+
+  // A "redirecting..." page that hasn't moved on by itself: go to the login address it names.
+  if (!target && !mustStop && !out.success && (cfg.idle || 0) >= 1) {
+    var next = redirectTarget();
+    if (next && act) out.follow = next;
+  }
 
   if (target && act && !mustStop && !out.success) {
     if (how === 'submit' && target.tagName === 'FORM') {

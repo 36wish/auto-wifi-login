@@ -64,6 +64,8 @@ public final class PortalSolver {
     private static final int MAX_IDLE = 3;
     private static final long TIMEOUT_MS = 100_000;
     private static final long PROBE_EVERY_MS = 4_000;
+    private static final long LOOKUP_WAIT_MS = 3_000;
+    private static final long NAV_WAIT_MS = 7_000; // a page that hasn't started showing by now is probably stuck on a lookup
 
     private static PortalSolver active; // only one solver may bind the process to a network at a time
 
@@ -94,6 +96,48 @@ public final class PortalSolver {
     private final Map<String, List<String>> avoidByUrl = new HashMap<>();
     private String lastBlocker;
     private String script;
+    private String pendingNav; // main-frame address we're waiting on
+    private final java.util.Set<String> followed = new java.util.HashSet<>();
+
+    private final Runnable navWatch = new Runnable() {
+        @Override public void run() {
+            if (done || web == null || pendingNav == null) return;
+            String url = pendingNav;
+            String host = PortalDetector.hostOf(url);
+            note(new String[] {"event", "slow page", "url", url, "direct", String.valueOf(direct)});
+            if (!direct && network != null && host != null && !Net.isIpLiteral(host)) {
+                enableDirect("the page " + host + " didn't start loading");
+                load(url);
+            }
+        }
+    };
+
+    /** Load a main-frame address and watch that it actually starts. */
+    private void load(String url) {
+        if (done || web == null) return;
+        armNavWatch(url);
+        web.loadUrl(url);
+    }
+
+    private void armNavWatch(String url) {
+        pendingNav = url;
+        main.removeCallbacks(navWatch);
+        main.postDelayed(navWatch, NAV_WAIT_MS);
+    }
+
+    private void navArrived() {
+        pendingNav = null;
+        main.removeCallbacks(navWatch);
+    }
+
+    private void note(String[] kv) {
+        if (rounds.length() >= 40) return;
+        try {
+            JSONObject o = new JSONObject();
+            for (int i = 0; i + 1 < kv.length; i += 2) o.put(kv[i], kv[i + 1]);
+            rounds.put(o);
+        } catch (JSONException ignored) { }
+    }
 
     public PortalSolver(Context ctx, Network network, String ssid, String startUrl, boolean auto,
                         WebView existing, Listener listener) {
@@ -160,16 +204,21 @@ public final class PortalSolver {
 
         status("Opening login page " + startUrl);
         // If Android's own name lookup already fails on this WiFi, load the page directly from the start.
-        final String host = PortalDetector.hostOf(startUrl);
+        final String startHost = PortalDetector.hostOf(startUrl);
+        // An address like 10.10.0.1 needs no lookup, but the page it sends us to will: test a well-known name.
+        final String host = startHost == null || Net.isIpLiteral(startHost) ? PortalDetector.PROBE_HOST : startHost;
         final WebView view = web;
         Runnable check = new Runnable() {
             @Override public void run() {
-                final boolean fails = Net.systemLookupFails(network, host);
+                String why = null;
+                if (Net.privateDnsStrict(ctx, network)) why = "Private DNS is set to a fixed provider";
+                else if (Net.systemLookupFailsWithin(network, host, LOOKUP_WAIT_MS)) why = "the phone couldn't look up " + host;
+                final String reason = why;
                 main.post(new Runnable() {
                     @Override public void run() {
                         if (done || web != view) return;
-                        if (fails) enableDirect("the phone couldn't look up " + host);
-                        view.loadUrl(startUrl);
+                        if (reason != null) enableDirect(reason);
+                        load(startUrl);
                     }
                 });
             }
@@ -177,7 +226,7 @@ public final class PortalSolver {
         try {
             bg.execute(check);
         } catch (RuntimeException e) {
-            web.loadUrl(startUrl);
+            load(startUrl);
         }
         main.postDelayed(probeLoop, PROBE_EVERY_MS);
         if (auto) main.postDelayed(timeout, TIMEOUT_MS);
@@ -508,6 +557,7 @@ public final class PortalSolver {
             cfg.put("profile", profileFor(key));
             cfg.put("acceptTerms", store.acceptTerms());
             cfg.put("act", act);
+            cfg.put("idle", idle);
             if (recipePages != null) cfg.put("recipe", recipePages);
             List<String> avoid = avoidByUrl.get(url);
             cfg.put("avoid", new JSONArray(avoid == null ? new ArrayList<String>() : avoid));
@@ -554,6 +604,16 @@ public final class PortalSolver {
             }
             main.postDelayed(new Runnable() { @Override public void run() { probeNow(); } }, 2500);
             if (auto) analyzeSoon(5000); // if the page doesn't navigate (single-page portals), look again
+            return;
+        }
+        String follow = r.optString("follow", "");
+        if (auto && !follow.isEmpty() && followed.add(follow)) {
+            actions++;
+            idle = 0;
+            status("The page is stuck on \"redirecting\", going to " + PortalDetector.hostOf(follow) + " myself");
+            note(new String[] {"event", "followed redirect", "url", follow});
+            load(follow);
+            analyzeSoon(8000);
             return;
         }
         if (!auto) return;
@@ -669,8 +729,13 @@ public final class PortalSolver {
             main.removeCallbacks(analyzeTask);
         }
 
+        @Override public void onPageCommitVisible(WebView view, String url) {
+            navArrived();
+        }
+
         @Override public void onPageFinished(WebView view, String url) {
             if (done) return;
+            navArrived();
             if (!auto) {
                 // Keep a copy of each page shown on screen, so a session that ends without success can be saved.
                 view.evaluateJavascript(CAPTURE_JS, new ValueCallback<String>() {
@@ -686,12 +751,16 @@ public final class PortalSolver {
             String scheme = req.getUrl().getScheme();
             if (scheme == null) return true;
             scheme = scheme.toLowerCase(java.util.Locale.ROOT);
-            return !(scheme.equals("http") || scheme.equals("https") || scheme.equals("about") || scheme.equals("data"));
+            boolean isWeb = scheme.equals("http") || scheme.equals("https");
+            if (isWeb && req.isForMainFrame() && !done) armNavWatch(req.getUrl().toString());
+            return !(isWeb || scheme.equals("about") || scheme.equals("data"));
         }
 
         @Override public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
             // Never click through certificate errors: that is exactly what a fake hotspot would want.
             status("Certificate problem on " + error.getUrl() + ", not continuing on that page");
+            note(new String[] {"event", "certificate problem", "url", String.valueOf(error.getUrl()),
+                    "error", String.valueOf(error.getPrimaryError())});
             handler.cancel();
         }
 
@@ -709,7 +778,7 @@ public final class PortalSolver {
             if (!direct && network != null && err.getErrorCode() == ERROR_HOST_LOOKUP) {
                 // The WebView couldn't look the name up (typically Private DNS). Retry through the WiFi directly.
                 enableDirect("the page couldn't look up " + req.getUrl().getHost());
-                if (req.isForMainFrame()) view.loadUrl(req.getUrl().toString());
+                if (req.isForMainFrame()) load(req.getUrl().toString());
                 else view.reload();
                 return;
             }

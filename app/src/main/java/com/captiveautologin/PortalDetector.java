@@ -45,6 +45,7 @@ public final class PortalDetector {
             new Probe("http://connect.rom.miui.com/generate_204", 204, null),
     };
 
+    public static final String PROBE_HOST = "connectivitycheck.gstatic.com";
     public static final String DEFAULT_PORTAL_TRIGGER = "http://connectivitycheck.gstatic.com/generate_204";
 
     private PortalDetector() { }
