@@ -1,0 +1,88 @@
+# WiFi Autologin (Android)
+
+Gets you through WiFi login pages ("captive portals") at hotels, airports, cafes and campuses
+without touching the screen, and works out new networks on its own.
+
+## How it works
+
+1. **Watch.** A small foreground service listens for WiFi network changes (no polling, so no battery
+   drain while idle). A network counts as "behind a login page" when Android flags it
+   `NET_CAPABILITY_CAPTIVE_PORTAL`, or when it stays unvalidated and the app's own probe
+   (`generate_204` on Google, Apple and Microsoft check servers) gets a redirect or an HTML page back.
+2. **Solve.** The portal is loaded in a hidden WebView bound to that WiFi network
+   (`bindProcessToNetwork`), even when mobile data is the default. After each page load
+   `assets/solver.js` reads the page and does one round of work:
+   - fills name / email / phone / room number / surname / postcode / company from your saved details,
+     recognised from labels, placeholders, names and autocomplete hints in about 15 languages;
+   - ticks "I agree to the terms" boxes (only if you allowed it) and never ticks newsletter or marketing boxes;
+   - picks the free option when a page offers free vs paid;
+   - scores every button or link (Connect, Accept, Continue, Log in, Get online, 连接, Conectar, Verbinden, ...)
+     and presses the best one, steering away from Buy, Premium, Decline, social logins, SMS and Terms links;
+   - submits the form if there is no button.
+   It repeats on each new page and probes the network every few seconds until it is online.
+   - **Email from your own domain:** set only an email domain (e.g. `mydomain.com`) and the app makes up
+     the part before the @ for you, such as `hiltonhotels.k3x9qa@mydomain.com`. By default every
+     connection gets a brand-new address; switch "New address every time I connect" off to keep one fixed
+     address per network instead. The address also shows which network passed it on. Works best with a
+     catch-all domain. When a domain is set it is used instead of the plain Email field.
+3. **Remember.** What worked is saved per portal host and replayed first next time.
+4. **Hand over.** If a page needs a password, a voucher or SMS code, payment, or information it doesn't
+   have, you get a "needs you" notification. Tapping it opens the page; whatever you tap and type there
+   (except passwords) is recorded, so the next visit is automatic.
+
+5. **Keep the failures.** Every page it gets stuck on is saved on the phone (newest 30): the HTML of each
+   page reached, what the solver saw and pressed each round, and why it stopped. If you then finish the
+   login by hand, your steps are added as `manual-steps.json`. "Export saved pages (zip)" writes them all
+   to one zip you can analyse or send back to improve `solver.js`. Nothing leaves the phone unless you export it.
+
+The app also registers for the system's "Sign in to network" action, so on phones that offer a choice
+you can pick it as the login handler.
+
+## Install the ready-made APK
+
+1. Copy `WiFiAutologin.apk` to the phone and open it. Allow "install unknown apps" for your file
+   manager or browser when asked.
+2. Open **WiFi Autologin**, allow notifications, fill in the details you're happy to use on guest
+   WiFi forms, and turn on **Watch WiFi and sign in automatically**.
+3. Recommended: tap **Let it run in the background** and set the app to *Unrestricted*
+   (Samsung, Xiaomi and Oppo phones are aggressive about stopping background apps).
+4. Optional: **Allow showing WiFi names** (location permission). Sign-in works without it; it only
+   labels networks by name.
+
+Needs Android 8.0 or newer.
+
+## Signing key
+
+The signing key is **not** in this repo. Keep `signing.keystore` somewhere safe (a password manager or
+private cloud folder). Builds signed with it install as updates over each other; lose it and the app has
+to be uninstalled before a build with a new key will install. To build, point the script at it:
+`KEYSTORE=/path/to/signing.keystore bash tools/build-apk.sh` (default location: a
+`wifi-autologin-signing/` folder next to this repo).
+
+## Build it yourself
+
+**Android Studio:** open this folder and press Run. (A Studio build is signed with your debug key,
+so uninstall the APK version first.)
+
+**Command line without Android Studio** (how the included APK was built, on Ubuntu 24.04):
+
+```
+sudo apt install aapt dalvik-exchange zipalign apksigner openjdk-17-jdk
+bash tools/build-apk.sh        # -> /tmp/cpa-build/WiFiAutologin.apk
+```
+
+**Solver tests** (runs `solver.js` against 17 sample portal pages in jsdom):
+
+```
+cd tools/test-solver && npm install && npm test
+```
+
+## Limits
+
+- Portals that need an SMS code, a voucher, a room-plus-PIN you haven't entered, a paid plan or a
+  social-media login can't be done automatically; you'll get the "needs you" notification.
+- Pages that hide their form inside a frame from another site, or behind a CAPTCHA, need you too.
+- It never clicks through HTTPS certificate warnings, which also protects you from fake hotspots.
+- Login pages change; if a remembered recipe stops working, the app falls back to its normal
+  guessing, and "Forget all networks" clears memory.
+- Accepting terms is off until you allow it. With it on, the app agrees to each network's terms for you.

@@ -1,0 +1,1 @@
+{ "name": "solver-tests", "private": true, "scripts": { "test": "node test.js ../../app/src/main/assets/solver.js" }, "dependencies": { "jsdom": "^24.0.0" } }

@@ -1,0 +1,10 @@
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+tools/test-solver/node_modules/
+WiFiAutologin-source.zip
+*.keystore
+*.jks
