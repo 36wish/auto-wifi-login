@@ -21,11 +21,14 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
 import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.Spinner;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -72,6 +75,7 @@ public final class MainActivity extends Activity {
 
     private Switch swEnabled, swNotify, swEmailEach;
     private EditText domainField;
+    private Spinner emailType;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -401,8 +405,25 @@ public final class MainActivity extends Activity {
                 @Override public void afterTextChanged(Editable s) { store.setProfile(key, s.toString()); }
             });
         }
+        emailType = findViewById(R.id.sp_email_type);
+        ArrayAdapter<String> types = new ArrayAdapter<String>(this, R.layout.item_spinner,
+                new String[]{getString(R.string.email_type_fixed), getString(R.string.email_type_random)});
+        types.setDropDownViewResource(R.layout.item_spinner_dropdown);
+        emailType.setAdapter(types);
+        emailType.setSelection(store.emailRandom() ? 1 : 0, false);
+        emailType.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> parent, View v, int pos, long id) {
+                if (binding) return;
+                boolean random = pos == 1;
+                if (random == store.emailRandom()) { showEmailType(); return; }
+                saveDomain(false);
+                store.setEmailRandom(random);
+                refreshDetails();
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent) { }
+        });
         domainField = findViewById(R.id.f_domain);
-        domainField.setText(store.emailDomain());
+        domainField.setText(store.savedEmailDomain());
         domainField.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean has) { if (!has) saveDomain(true); }
         });
@@ -435,10 +456,21 @@ public final class MainActivity extends Activity {
         refreshDetails();
     }
 
+    /** Shows the Email box for Fixed email, or the domain, switch and addresses for Random email. */
+    private void showEmailType() {
+        boolean random = store.emailRandom();
+        findViewById(R.id.email_fixed_group).setVisibility(random ? View.GONE : View.VISIBLE);
+        findViewById(R.id.email_random_group).setVisibility(random ? View.VISIBLE : View.GONE);
+    }
+
     private void refreshDetails() {
         binding = true;
         swEmailEach.setChecked(store.emailPerConnection());
+        if (emailType.getSelectedItemPosition() != (store.emailRandom() ? 1 : 0)) {
+            emailType.setSelection(store.emailRandom() ? 1 : 0, false);
+        }
         binding = false;
+        showEmailType();
         boolean hasDomain = !store.emailDomain().isEmpty();
         swEmailEach.setEnabled(hasDomain);
         swEmailEach.setAlpha(hasDomain ? 1f : 0.5f);

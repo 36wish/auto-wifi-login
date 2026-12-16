@@ -12,7 +12,8 @@ Four pages behind a bottom navigation bar, in a Material 3 style with light and 
 - **Home:** whether auto sign-in is on, the current network, Check now and Open login page,
   open setup steps, counts, and recent activity.
 - **Networks:** networks it has learned, and login pages it couldn't get through, with export as zip.
-- **Details:** what login forms may ask for, plus the email domain for made-up addresses. Saved as you type.
+- **Details:** what login forms may ask for. The Email section has a Fixed email / Random email picker:
+  Fixed uses one address you type, Random makes up addresses on your own domain. Saved as you type.
 - **Settings:** notifications, hiding the watching notification, background running, WiFi names, the activity log and version.
 
 Longer explanations live on a separate How it works page, opened from the help button or a Learn more link.
@@ -38,11 +39,11 @@ Longer explanations live on a separate How it works page, opened from the help b
      that hasn't moved on after a few seconds is followed by hand, to its `loginurl` or refresh target.
    - **Guest registration:** if a page asks for a password but has a Register / Sign up link, the solver
      follows it and completes the guest sign-up with the made-up email instead of stopping.
-   - **Email from your own domain:** set only an email domain (e.g. `mydomain.com`) and the app makes up
+   - **Email from your own domain:** choose Random email and set only a domain (e.g. `mydomain.com`), and the app makes up
      the part before the @ for you, such as `hiltonhotels.k3x9qa@mydomain.com`. By default every
      connection gets a brand-new address; switch "New address every time I connect" off to keep one fixed
      address per network instead. The address also shows which network passed it on. Works best with a
-     catch-all domain. When a domain is set it is used instead of the plain Email field.
+     catch-all domain. With Fixed email chosen, the address in the Email box is used instead.
 3. **Remember.** What worked is saved per portal host and replayed first next time.
 4. **Hand over.** If a page needs a password, a voucher or SMS code, payment, or information it doesn't
    have, you get a "needs you" notification. Tapping it opens the page; whatever you tap and type there

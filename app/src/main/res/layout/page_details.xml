@@ -47,7 +47,7 @@
 
     <TextView
         style="@style/Text.Section"
-        android:text="@string/h_contact" />
+        android:text="@string/h_email" />
 
     <LinearLayout
         style="@style/Card"
@@ -55,79 +55,111 @@
 
         <TextView
             style="@style/FieldLabel"
-            android:labelFor="@+id/f_email"
-            android:text="@string/f_email" />
+            android:labelFor="@+id/sp_email_type"
+            android:text="@string/f_email_type" />
 
-        <EditText
-            android:id="@+id/f_email"
-            style="@style/Field"
-            android:importantForAutofill="yes"
-            android:inputType="textEmailAddress" />
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
 
-        <TextView
-            style="@style/FieldLabel"
-            android:labelFor="@+id/f_phone"
-            android:text="@string/f_phone" />
+            <Spinner
+                android:id="@+id/sp_email_type"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="52dp"
+                android:background="@drawable/bg_field"
+                android:popupBackground="@drawable/bg_card"
+                android:spinnerMode="dropdown" />
 
-        <EditText
-            android:id="@+id/f_phone"
-            style="@style/Field"
-            android:importantForAutofill="yes"
-            android:inputType="phone" />
+            <ImageView
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="end|center_vertical"
+                android:layout_marginEnd="14dp"
+                android:importantForAccessibility="no"
+                android:rotation="90"
+                android:src="@drawable/ic_chevron"
+                android:tint="@color/md_on_surface_variant" />
+        </FrameLayout>
 
-    </LinearLayout>
-
-    <TextView
-        style="@style/Text.Section"
-        android:text="@string/h_generated" />
-
-    <LinearLayout
-        style="@style/Card"
-        android:paddingTop="4dp">
-
-        <TextView
-            style="@style/FieldLabel"
-            android:labelFor="@+id/f_domain"
-            android:text="@string/f_domain" />
-
-        <EditText
-            android:id="@+id/f_domain"
-            style="@style/Field"
-            android:importantForAutofill="yes"
-            android:inputType="textUri"
-            android:hint="@string/f_domain_hint" />
-
-        <TextView
-            style="@style/Text.Label"
+        <LinearLayout
+            android:id="@+id/email_fixed_group"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:paddingStart="16dp"
-            android:text="@string/f_domain_helper"
-            android:textColor="@color/md_on_surface_variant" />
+            android:orientation="vertical">
 
-        <Switch
-            android:id="@+id/sw_email_each"
-            style="@style/Text.BodyLarge"
+            <TextView
+                style="@style/FieldLabel"
+                android:labelFor="@+id/f_email"
+                android:text="@string/f_email" />
+
+            <EditText
+                android:id="@+id/f_email"
+                style="@style/Field"
+                android:hint="@string/f_email_hint"
+                android:importantForAutofill="yes"
+                android:inputType="textEmailAddress" />
+
+            <TextView
+                style="@style/Text.Label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:paddingStart="16dp"
+                android:text="@string/f_email_helper"
+                android:textColor="@color/md_on_surface_variant" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/email_random_group"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:minHeight="48dp"
-            android:text="@string/sw_email_each" />
+            android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/gen_title"
-            style="@style/FieldLabel"
-            android:text="@string/gen_recent" />
+            <TextView
+                style="@style/FieldLabel"
+                android:labelFor="@+id/f_domain"
+                android:text="@string/f_domain" />
 
-        <TextView
-            android:id="@+id/gen_list"
-            style="@style/Text.Body"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:fontFamily="monospace"
-            android:textIsSelectable="true"
-            android:textSize="13sp" />
+            <EditText
+                android:id="@+id/f_domain"
+                style="@style/Field"
+                android:importantForAutofill="yes"
+                android:inputType="textUri"
+                android:hint="@string/f_domain_hint" />
+
+            <TextView
+                style="@style/Text.Label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:paddingStart="16dp"
+                android:text="@string/f_domain_helper"
+                android:textColor="@color/md_on_surface_variant" />
+
+            <Switch
+                android:id="@+id/sw_email_each"
+                style="@style/Text.BodyLarge"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:minHeight="48dp"
+                android:text="@string/sw_email_each" />
+
+            <TextView
+                android:id="@+id/gen_title"
+                style="@style/FieldLabel"
+                android:text="@string/gen_recent" />
+
+            <TextView
+                android:id="@+id/gen_list"
+                style="@style/Text.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:textIsSelectable="true"
+                android:textSize="13sp" />
+        </LinearLayout>
 
         <Button
             android:id="@+id/btn_email_help"
@@ -141,11 +173,22 @@
 
     <TextView
         style="@style/Text.Section"
-        android:text="@string/h_stay" />
+        android:text="@string/h_other" />
 
     <LinearLayout
         style="@style/Card"
         android:paddingTop="4dp">
+
+        <TextView
+            style="@style/FieldLabel"
+            android:labelFor="@+id/f_phone"
+            android:text="@string/f_phone" />
+
+        <EditText
+            android:id="@+id/f_phone"
+            style="@style/Field"
+            android:importantForAutofill="yes"
+            android:inputType="phone" />
 
         <TextView
             style="@style/FieldLabel"

@@ -70,7 +70,22 @@ public final class Store {
     }
 
     // ---- email domain: invent the part before the @ ----
-    public String emailDomain() { return cleanDomain(p.getString("emailDomain", "")); }
+    /** The domain to make up addresses on, or "" when Fixed email is chosen or no domain is set. */
+    public String emailDomain() { return emailRandom() ? savedEmailDomain() : ""; }
+
+    /** The domain typed on the Details page, kept even while Fixed email is chosen. */
+    public String savedEmailDomain() { return cleanDomain(p.getString("emailDomain", "")); }
+
+    /**
+     * Email type on the Details page. True: Random email (made-up addresses on a domain).
+     * False: Fixed email (the address typed in the Email box). Before 1.9 there was no choice,
+     * so a phone with a domain already set starts on Random.
+     */
+    public boolean emailRandom() {
+        if (p.contains("emailRandom")) return p.getBoolean("emailRandom", true);
+        return !savedEmailDomain().isEmpty();
+    }
+    public void setEmailRandom(boolean v) { p.edit().putBoolean("emailRandom", v).apply(); }
 
     public void setEmailDomain(String d) { p.edit().putString("emailDomain", cleanDomain(d)).apply(); }
 

@@ -66,16 +66,20 @@
 
     <!-- Details -->
     <string name="h_name">Name</string>
-    <string name="h_contact">Contact</string>
-    <string name="h_generated">Made-up email</string>
-    <string name="h_stay">Travel and work</string>
+    <string name="h_email">Email</string>
+    <string name="h_other">Other</string>
     <string name="f_first">First name</string>
     <string name="f_last">Last name</string>
+    <string name="f_email_type">Email type</string>
+    <string name="email_type_fixed">Fixed email</string>
+    <string name="email_type_random">Random email</string>
     <string name="f_email">Email</string>
+    <string name="f_email_hint">you@example.com</string>
+    <string name="f_email_helper">The same address goes into every login page.</string>
     <string name="f_phone">Phone</string>
     <string name="f_domain">Email domain</string>
     <string name="f_domain_hint">mydomain.com</string>
-    <string name="f_domain_helper">Optional. Used instead of the email above.</string>
+    <string name="f_domain_helper">The app makes up the part before the @.</string>
     <string name="sw_email_each">New address every time</string>
     <string name="gen_recent">Recent addresses</string>
     <string name="gen_per_network">Address for each network</string>
@@ -110,23 +114,19 @@
 
     <!-- Help -->
     <string name="help_how_title">What it does</string>
-    <string name="help_how">When you join a WiFi network that shows a login page, like at hotels, airports and cafes, the app opens the page in the background, fills it in, ticks the boxes it needs and presses the connect button for you.\n\nIt remembers what worked for each network, so the next visit is faster. If a page needs something it can\'t do, like a password, a code or a payment, you get a notification. Tap it to finish the login yourself, and the app learns from what you do.</string>
+    <string name="help_how">When you join a WiFi network that shows a login page, like at hotels, airports and cafes, this app opens the page in the background, fills it in, ticks the boxes it needs and presses the connect button for you.\n\nIt remembers what worked for each network, so the next visit is faster. If a page needs something it can\'t do, like a password, a code or a payment, you get a notification. Tap it to finish the login yourself, and the app learns from what you do.</string>
     <string name="help_details_title">Your details</string>
     <string name="help_details">Your details are only used to fill in login forms that ask for them. Leave any of them blank. Everything stays on this phone and is never sent anywhere except the login page that asks for it.\n\nChange the hotel room number when you travel, since some hotel pages ask for it with your last name.</string>
     <string name="help_email_title">Made-up email addresses</string>
     <string name="help_email">With an email domain set, the app makes up addresses like hiltonhotels.k3x9qa@mydomain.com and gives those to login pages instead of your real email. This works best with a domain that accepts mail sent to any address.\n\nWith \"New address every time\" on, every connection gets a fresh address, so pages are less likely to treat you as a returning guest. Turn it off to use one address per network.\n\nMany login pages also recognise the phone itself, so a new address won\'t always make you a new guest. In your phone\'s WiFi settings, choosing a randomized MAC address for that network can help.</string>
     <string name="help_terms_title">\"I agree\" boxes</string>
-    <string name="help_terms">Most WiFi login pages have an \"I agree to the terms\" box or an Accept button. The app always ticks and presses those for you, which means it agrees to each network\'s terms on your behalf. This is built in and can\'t be turned off, because without it most pages can\'t be finished automatically.
-
-Newsletter and marketing boxes are always left unticked.</string>
+    <string name="help_terms">Most WiFi login pages have an \"I agree to the terms\" box or an Accept button. The app always ticks and presses those for you, which means it agrees to each network\'s terms on your behalf.\n\nNewsletter and marketing boxes are always left unticked.</string>
     <string name="help_failures_title">Pages it couldn\'t get through</string>
     <string name="help_failures">When the app gets stuck on a login page, it keeps a copy of the page with what it tried and why it stopped. If you then finish the login yourself, your steps are added.\n\nThese copies stay on this phone until you export them. Export them as a zip from the Networks page to look at later or to help improve the app. The newest 30 are kept.</string>
     <string name="help_background_title">Running in the background</string>
-    <string name="help_background">Some phones stop apps in the background to save battery. If sign-in stops working after a while, open Settings, then Run in the background, and allow it. On some phones this is under Settings, Apps, WiFi Autologin, Battery, Unrestricted.
-
-While the app watches for login pages, Android requires it to show a notification. The app keeps it minimised and silent, but Android still shows it. To hide it, open Settings, then Watching notification, and turn it off. The app keeps working. A separate \"Signing in\" notification appears only while the app is working on a login page.</string>
+    <string name="help_background">Some phones stop apps in the background to save battery. If sign-in stops working after a while, open Settings, then Run in the background, and allow it. On some phones this is under Settings, Apps, WiFi Autologin, Battery, Unrestricted.\n\nWhile the app watches for login pages, Android requires it to show a notification. The app keeps it minimised and silent, but Android still shows it. To hide it, open Settings, then Watching notification, and turn it off. The app keeps working. A separate \"Signing in\" notification appears only while the app is working on a login page.</string>
     <string name="help_names_title">WiFi names</string>
-    <string name="help_names">Android only tells apps the WiFi name when they have location permission. The app uses it only to label networks, and sign-in works either way.</string>
+    <string name="help_names">Due to Android restrictions, you need to enable location permission if you want the app to show WiFi network names. This is only used to label networks, and auto sign-in works with or without it.</string>
     <string name="help_credits_title">Credits</string>
     <string name="help_credits">App icon: \"wifi\" by Adrien Coquet from the Noun Project.</string>
     <string name="help_limits_title">What it can\'t do</string>

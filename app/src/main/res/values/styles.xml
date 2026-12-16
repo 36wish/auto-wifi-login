@@ -38,7 +38,7 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:textSize">14sp</item>
         <item name="android:fontFamily">sans-serif-medium</item>
-        <item name="android:textColor">@color/md_primary</item>
+        <item name="android:textColor">@color/md_primary_text</item>
         <item name="android:paddingTop">24dp</item>
         <item name="android:paddingBottom">8dp</item>
     </style>
@@ -78,8 +78,8 @@
     </style>
     <style name="Btn.Text">
         <item name="android:background">@drawable/bg_btn_text</item>
-        <item name="android:textColor">@color/md_primary</item>
-        <item name="android:drawableTint">@color/md_primary</item>
+        <item name="android:textColor">@color/md_primary_text</item>
+        <item name="android:drawableTint">@color/md_primary_text</item>
         <item name="android:paddingStart">12dp</item>
         <item name="android:paddingEnd">12dp</item>
     </style>
