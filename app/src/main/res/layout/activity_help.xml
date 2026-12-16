@@ -184,6 +184,23 @@
                     android:text="@string/help_limits" />
             </LinearLayout>
 
+            <LinearLayout
+                android:id="@+id/help_credits"
+                style="@style/Card"
+                android:layout_marginBottom="12dp"
+                android:padding="20dp">
+
+                <TextView
+                    style="@style/HelpTitle"
+                    android:layout_marginTop="0dp"
+                    android:accessibilityHeading="true"
+                    android:text="@string/help_credits_title" />
+
+                <TextView
+                    style="@style/HelpBody"
+                    android:text="@string/help_credits" />
+            </LinearLayout>
+
         </LinearLayout>
     </ScrollView>
 

@@ -127,6 +127,8 @@ Newsletter and marketing boxes are always left unticked.</string>
 While the app watches for login pages, Android requires it to show a notification. The app keeps it minimised and silent, but Android still shows it. To hide it, open Settings, then Watching notification, and turn it off. The app keeps working. A separate \"Signing in\" notification appears only while the app is working on a login page.</string>
     <string name="help_names_title">WiFi names</string>
     <string name="help_names">Android only tells apps the WiFi name when they have location permission. The app uses it only to label networks, and sign-in works either way.</string>
+    <string name="help_credits_title">Credits</string>
+    <string name="help_credits">App icon: \"wifi\" by Adrien Coquet from the Noun Project.</string>
     <string name="help_limits_title">What it can\'t do</string>
     <string name="help_limits">It won\'t enter passwords, codes sent by text, room PINs or card details, and it never clicks through security warnings. Pages that need those will ask you to finish them yourself. When a page asks for a password but also offers a Register link, the app registers as a guest with your made-up email instead.\n\nIf you use Private DNS (in Android\'s network settings), WiFi login pages usually block it. The app notices this and loads the page straight from the WiFi\'s own name server instead.</string>
 
