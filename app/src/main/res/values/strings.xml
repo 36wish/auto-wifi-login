@@ -146,18 +146,15 @@ While the app watches for login pages, Android requires it to show a notificatio
     <!-- Notifications -->
     <string name="ch_watch">Watching WiFi (can be turned off)</string>
     <string name="ch_activity">Signing in</string>
-    <string name="signing_in_title">Login page found on %1$s</string>
-    <string name="signing_in_text">Signing in for you…</string>
+    <string name="signing_in_title">Signing in to %1$s for you…</string>
     <string name="row_watch_notif">Watching notification</string>
     <string name="row_watch_notif_sub">Android needs it while the app watches. Tap to hide it.</string>
     <string name="ch_result">Signed in</string>
     <string name="ch_needs_you">Login needs you</string>
-    <string name="watching_title">Watching WiFi for login pages</string>
     <string name="watching_idle">Waiting for a WiFi network with a login page</string>
     <string name="watching_online">WiFi is online</string>
     <string name="watching_no_internet">%1$s has no internet right now</string>
-    <string name="signed_in_title">Signed in to %1$s</string>
-    <string name="signed_in_text">The WiFi login page was completed for you.</string>
-    <string name="needs_you_title">%1$s needs you to finish logging in</string>
-    <string name="needs_you_body">I couldn\'t finish this login page: %1$s. Tap to open it, and I\'ll remember what you do.</string>
+    <string name="signed_in_title">Signed in to %1$s for you</string>
+    <string name="needs_you_title">Tap to finish signing in to %1$s: %2$s</string>
+    <string name="needs_you_title_plain">Tap to finish signing in to %1$s</string>
 </resources>

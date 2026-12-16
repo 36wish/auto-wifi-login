@@ -43,8 +43,7 @@ final class Notifier {
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder b = new Notification.Builder(c, CH_WATCH)
                 .setSmallIcon(R.drawable.ic_stat)
-                .setContentTitle(c.getString(R.string.watching_title))
-                .setContentText(text)
+                .setContentTitle(text)
                 .setContentIntent(open)
                 .setOngoing(true)
                 .setShowWhen(false)
@@ -68,7 +67,6 @@ final class Notifier {
         Notification n = new Notification.Builder(c, CH_ACTIVITY)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(c.getString(R.string.signing_in_title, name))
-                .setContentText(c.getString(R.string.signing_in_text))
                 .setProgress(0, 0, true)
                 .setContentIntent(open)
                 .setOngoing(true)
@@ -90,7 +88,6 @@ final class Notifier {
         Notification n = new Notification.Builder(c, CH_RESULT)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(c.getString(R.string.signed_in_title, name))
-                .setContentText(c.getString(R.string.signed_in_text))
                 .setAutoCancel(true)
                 .setTimeoutAfter(15_000)
                 .build();
@@ -106,12 +103,12 @@ final class Notifier {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent pi = PendingIntent.getActivity(c, 1, i,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        String line = reason == null || reason.isEmpty()
+                ? c.getString(R.string.needs_you_title_plain, name)
+                : c.getString(R.string.needs_you_title, name, reason);
         Notification n = new Notification.Builder(c, CH_NEEDS_YOU)
                 .setSmallIcon(R.drawable.ic_stat)
-                .setContentTitle(c.getString(R.string.needs_you_title, name))
-                .setContentText(reason)
-                .setStyle(new Notification.BigTextStyle().bigText(
-                        c.getString(R.string.needs_you_body, reason)))
+                .setContentTitle(line)
                 .setContentIntent(pi)
                 .setAutoCancel(true)
                 .build();
