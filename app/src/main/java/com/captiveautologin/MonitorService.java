@@ -113,7 +113,8 @@ public final class MonitorService extends Service {
         if (nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
             Runnable r = pendingChecks.remove(network);
             if (r != null) main.removeCallbacks(r);
-            if (!network.equals(solving)) Notifier.update(this, getString(R.string.watching_online));
+            // Online without a login page: leave the watching line as it is. "WiFi is online" shows
+            // only after the app signed in (see onDone), and goes back to waiting when WiFi drops.
             return;
         }
         if (nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)) {
@@ -157,7 +158,6 @@ public final class MonitorService extends Service {
         String name = ssid.isEmpty() ? "WiFi" : ssid;
         store.log("Probe " + name + ": " + r);
         if (r.state == PortalDetector.State.ONLINE) {
-            if (userAsked) Notifier.update(this, getString(R.string.watching_online));
             return;
         }
         if (r.state == PortalDetector.State.NO_NETWORK) {
