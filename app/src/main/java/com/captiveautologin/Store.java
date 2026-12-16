@@ -222,6 +222,53 @@ public final class Store {
         return sb.toString().trim();
     }
 
+    /** All learned networks: {portalKey: {ssid, successes, lastUsed, source, pages}}. */
+    public synchronized JSONObject allRecipes() { return recipesRoot(); }
+
+    public synchronized int recipeCount() { return recipesRoot().length(); }
+
+    /** Addresses to show the user: recent ones when a new address is used each time, else one per network. */
+    public synchronized java.util.List<String> generatedEmailList() {
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        String domain = emailDomain();
+        if (domain.isEmpty()) return out;
+        try {
+            if (emailPerConnection()) {
+                JSONArray h = new JSONArray(p.getString("emailHistory", "[]"));
+                for (int i = h.length() - 1; i >= 0 && out.size() < 5; i--) out.add(h.getString(i));
+            } else {
+                JSONObject map = new JSONObject(p.getString("genEmails", "{}"));
+                Iterator<String> it = map.keys();
+                while (it.hasNext()) out.add(map.optString(it.next()) + "@" + domain);
+            }
+        } catch (JSONException ignored) { }
+        return out;
+    }
+
+    /** Log lines, newest first, as {time, message}. */
+    public synchronized java.util.List<String[]> logEntries(int max) {
+        java.util.List<String[]> out = new java.util.ArrayList<String[]>();
+        try {
+            JSONArray a = new JSONArray(p.getString("log", "[]"));
+            for (int i = a.length() - 1; i >= 0 && out.size() < max; i--) {
+                String line = a.getString(i);
+                int cut = line.indexOf("  ");
+                out.add(cut > 0 ? new String[]{line.substring(0, cut), line.substring(cut + 2)}
+                        : new String[]{"", line});
+            }
+        } catch (JSONException ignored) { }
+        return out;
+    }
+
+    public boolean hasAnyDetails() {
+        if (!emailDomain().isEmpty()) return true;
+        for (String k : PROFILE_KEYS) if (!profile(k).isEmpty()) return true;
+        return false;
+    }
+
+    public boolean flag(String name) { return p.getBoolean("flag_" + name, false); }
+    public void setFlag(String name) { p.edit().putBoolean("flag_" + name, true).apply(); }
+
     // ---- log ----
     public synchronized void log(String msg) {
         android.util.Log.i("CaptiveAutologin", msg);

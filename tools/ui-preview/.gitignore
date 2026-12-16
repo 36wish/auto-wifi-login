@@ -1,0 +1,4 @@
+build/
+shots/
+target/
+src/test/resources/com/android/tools/

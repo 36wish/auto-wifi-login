@@ -1,129 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fitsSystemWindows="true">
+    android:background="@color/md_surface"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="16dp">
+        android:layout_height="64dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="4dp">
 
         <TextView
-            android:layout_width="match_parent"
+            android:id="@+id/top_title"
+            style="@style/Text.TopBar"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:text="@string/intro"
-            android:textAppearance="?android:attr/textAppearanceSmall" />
+            android:layout_weight="1"
+            android:accessibilityHeading="true" />
 
-        <Switch
-            android:id="@+id/sw_enabled"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/sw_enabled"
-            android:textAppearance="?android:attr/textAppearanceMedium" />
-
-        <Switch
-            android:id="@+id/sw_terms"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="@string/sw_terms" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/sw_terms_hint"
-            android:textAppearance="?android:attr/textAppearanceSmall" />
-
-        <Switch
-            android:id="@+id/sw_notify"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="@string/sw_notify" />
-
-        <TextView style="@style/Heading" android:text="@string/h_profile" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/profile_hint"
-            android:textAppearance="?android:attr/textAppearanceSmall" />
-
-        <EditText android:id="@+id/f_first" style="@style/Field" android:hint="@string/f_first" android:inputType="textPersonName|textCapWords" />
-        <EditText android:id="@+id/f_last" style="@style/Field" android:hint="@string/f_last" android:inputType="textPersonName|textCapWords" />
-        <EditText android:id="@+id/f_email" style="@style/Field" android:hint="@string/f_email" android:inputType="textEmailAddress" />
-        <EditText android:id="@+id/f_domain" style="@style/Field" android:hint="@string/f_domain" android:inputType="textUri" />
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/f_domain_hint"
-            android:textAppearance="?android:attr/textAppearanceSmall" />
-        <Switch
-            android:id="@+id/sw_email_each"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:text="@string/sw_email_each" />
-        <EditText android:id="@+id/f_phone" style="@style/Field" android:hint="@string/f_phone" android:inputType="phone" />
-        <EditText android:id="@+id/f_room" style="@style/Field" android:hint="@string/f_room" android:inputType="text" />
-        <EditText android:id="@+id/f_zip" style="@style/Field" android:hint="@string/f_zip" android:inputType="textPostalAddress" />
-        <EditText android:id="@+id/f_company" style="@style/Field" android:hint="@string/f_company" android:inputType="text" />
-
-        <Button android:id="@+id/btn_save" style="@style/Btn" android:text="@string/btn_save" />
-
-        <TextView style="@style/Heading" android:text="@string/h_actions" />
-
-        <Button android:id="@+id/btn_check" style="@style/Btn" android:text="@string/btn_check" />
-        <Button android:id="@+id/btn_open" style="@style/Btn" android:text="@string/btn_open" />
-        <Button android:id="@+id/btn_battery" style="@style/Btn" android:text="@string/btn_battery" />
-        <Button android:id="@+id/btn_location" style="@style/Btn" android:text="@string/btn_location" />
-        <TextView
-            android:id="@+id/ssid_hint"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textAppearance="?android:attr/textAppearanceSmall" />
-
-        <TextView style="@style/Heading" android:text="@string/h_networks" />
-
-        <TextView
-            android:id="@+id/networks"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textIsSelectable="true" />
-
-        <Button android:id="@+id/btn_forget" style="@style/Btn" android:text="@string/btn_forget" />
-
-        <TextView style="@style/Heading" android:text="@string/h_failures" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/failures_hint"
-            android:textAppearance="?android:attr/textAppearanceSmall" />
-
-        <TextView
-            android:id="@+id/failures"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textIsSelectable="true" />
-
-        <Button android:id="@+id/btn_export" style="@style/Btn" android:text="@string/btn_export" />
-        <Button android:id="@+id/btn_delete_failures" style="@style/Btn" android:text="@string/btn_delete_failures" />
-
-        <TextView style="@style/Heading" android:text="@string/h_log" />
-
-        <TextView
-            android:id="@+id/log"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:fontFamily="monospace"
-            android:textIsSelectable="true"
-            android:textSize="11sp" />
-
-        <Button android:id="@+id/btn_clear_log" style="@style/Btn" android:text="@string/btn_clear_log" />
+        <ImageButton
+            android:id="@+id/btn_help"
+            style="@style/IconBtn"
+            android:contentDescription="@string/cd_help"
+            android:src="@drawable/ic_help" />
     </LinearLayout>
-</ScrollView>
+
+    <FrameLayout
+        android:id="@+id/content"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <include layout="@layout/page_home" />
+        <include layout="@layout/page_networks" />
+        <include layout="@layout/page_details" />
+        <include layout="@layout/page_settings" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/nav"
+        android:layout_width="match_parent"
+        android:layout_height="80dp"
+        android:background="@color/md_surface_container"
+        android:orientation="horizontal"
+        android:paddingTop="12dp"
+        android:paddingBottom="16dp" />
+</LinearLayout>

@@ -107,6 +107,18 @@ public final class FailureLog {
 
     public static int count(Context ctx) { return folders(ctx).length; }
 
+    /** Saved failure reports, newest first. Each has an extra "manual" flag when the user's steps were saved. */
+    public static java.util.List<JSONObject> reports(Context ctx) {
+        java.util.List<JSONObject> out = new java.util.ArrayList<JSONObject>();
+        for (File f : folders(ctx)) {
+            JSONObject r = report(f);
+            if (r == null) continue;
+            try { r.put("manual", new File(f, "manual-steps.json").exists()); } catch (Exception ignored) { }
+            out.add(r);
+        }
+        return out;
+    }
+
     public static String describe(Context ctx) {
         File[] fs = folders(ctx);
         if (fs.length == 0) return ctx.getString(R.string.failures_none);

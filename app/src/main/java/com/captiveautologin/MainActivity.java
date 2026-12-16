@@ -6,69 +6,209 @@ import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
 import android.provider.Settings;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.CompoundButton;
 import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONObject;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * The app's main screen: four pages behind a bottom navigation bar.
+ * Home shows status and quick actions, Networks shows what it learned and where it got stuck,
+ * Details holds what forms may ask for, and Settings holds switches and permissions.
+ * Longer explanations live in {@link HelpActivity}.
+ */
 public final class MainActivity extends Activity {
 
     private static final int REQ_EXPORT = 10;
-    private Store store;
-    private Switch swEnabled, swTerms, swNotify;
-    private TextView networks, log;
-    private final int[] fieldIds = {
+    private static final int REQ_NOTIFICATIONS = 1;
+    private static final int REQ_LOCATION = 2;
+    private static final String STATE_TAB = "tab";
+
+    private static final int TAB_HOME = 0, TAB_NETWORKS = 1, TAB_DETAILS = 2, TAB_SETTINGS = 3;
+    private static final int[] PAGES = {R.id.page_home, R.id.page_networks, R.id.page_details, R.id.page_settings};
+    private static final int[] TITLES = {R.string.app_name, R.string.title_networks, R.string.title_details, R.string.title_settings};
+    private static final int[] LABELS = {R.string.tab_home, R.string.tab_networks, R.string.tab_details, R.string.tab_settings};
+    private static final int[] ICONS = {R.drawable.ic_home, R.drawable.ic_wifi, R.drawable.ic_person, R.drawable.ic_settings};
+
+    private static final int[] FIELD_IDS = {
             R.id.f_first, R.id.f_last, R.id.f_email, R.id.f_phone, R.id.f_room, R.id.f_zip, R.id.f_company
     };
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private Store store;
+    private LayoutInflater inflater;
+    private int tab = TAB_HOME;
+    private boolean binding; // true while code sets switches, so listeners ignore it
+    private final View[] navIndicators = new View[4];
+    private final ImageView[] navIcons = new ImageView[4];
+    private final TextView[] navLabels = new TextView[4];
+
+    private Switch swEnabled, swTerms, swNotify, swEmailEach;
+    private EditText domainField;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         setContentView(R.layout.activity_main);
+        Ui.systemBars(this);
         store = new Store(this);
+        inflater = getLayoutInflater();
         Notifier.createChannels(this);
 
-        swEnabled = findViewById(R.id.sw_enabled);
-        swTerms = findViewById(R.id.sw_terms);
-        swNotify = findViewById(R.id.sw_notify);
-        networks = findViewById(R.id.networks);
-        log = findViewById(R.id.log);
-
-        for (int i = 0; i < fieldIds.length; i++) {
-            ((EditText) findViewById(fieldIds[i])).setText(store.profile(Store.PROFILE_KEYS[i]));
-        }
-
-        ((EditText) findViewById(R.id.f_domain)).setText(store.emailDomain());
-
-        swEnabled.setChecked(store.isEnabled());
-        swTerms.setChecked(store.acceptTerms());
-        swNotify.setChecked(store.notifySuccess());
-
-        Switch swEach = findViewById(R.id.sw_email_each);
-        swEach.setChecked(store.emailPerConnection());
-        swEach.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(CompoundButton v, boolean on) { store.setEmailPerConnection(on); refresh(); }
+        buildNav();
+        setUpHome();
+        setUpNetworks();
+        setUpDetails();
+        setUpSettings();
+        Ui.click(findViewById(R.id.btn_help), new Runnable() {
+            @Override public void run() { HelpActivity.open(MainActivity.this, 0); }
         });
 
+        if (Build.VERSION.SDK_INT >= 33 && !notificationsAllowed()) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATIONS);
+        }
+        if (store.isEnabled()) MonitorService.start(this);
+        select(b == null ? TAB_HOME : b.getInt(STATE_TAB, TAB_HOME));
+    }
+
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putInt(STATE_TAB, tab);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        refresh();
+        main.postDelayed(ticker, 4000);
+    }
+
+    @Override protected void onPause() {
+        main.removeCallbacks(ticker);
+        saveDomain(false);
+        super.onPause();
+    }
+
+    @Override public void onBackPressed() {
+        if (tab != TAB_HOME) select(TAB_HOME); else super.onBackPressed();
+    }
+
+    /** Keeps the status on Home current while the screen is open. */
+    private final Runnable ticker = new Runnable() {
+        @Override public void run() {
+            if (tab == TAB_HOME) refreshHome();
+            main.postDelayed(this, 4000);
+        }
+    };
+
+    // ---------------------------------------------------------------- navigation
+
+    private void buildNav() {
+        LinearLayout nav = findViewById(R.id.nav);
+        TypedValue tv = new TypedValue();
+        getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true);
+        for (int i = 0; i < 4; i++) {
+            final int index = i;
+            LinearLayout item = new LinearLayout(this);
+            item.setOrientation(LinearLayout.VERTICAL);
+            item.setGravity(Gravity.CENTER_HORIZONTAL);
+            item.setBackgroundResource(tv.resourceId);
+            item.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+
+            FrameLayout ind = new FrameLayout(this);
+            ind.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 64), Ui.dp(this, 32)));
+            ImageView ic = new ImageView(this);
+            ic.setImageResource(ICONS[i]);
+            ic.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            ind.addView(ic, new FrameLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24), Gravity.CENTER));
+            item.addView(ind);
+
+            TextView label = new TextView(this);
+            label.setText(LABELS[i]);
+            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            label.setGravity(Gravity.CENTER);
+            label.setSingleLine(true);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = Ui.dp(this, 4);
+            item.addView(label, lp);
+
+            item.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { select(index); }
+            });
+            navIndicators[i] = ind;
+            navIcons[i] = ic;
+            navLabels[i] = label;
+            nav.addView(item);
+        }
+    }
+
+    private void select(int index) {
+        if (tab == TAB_DETAILS && index != TAB_DETAILS) saveDomain(true);
+        tab = index;
+        for (int i = 0; i < 4; i++) {
+            boolean on = i == index;
+            findViewById(PAGES[i]).setVisibility(on ? View.VISIBLE : View.GONE);
+            navIndicators[i].setBackgroundResource(on ? R.drawable.bg_nav_indicator : 0);
+            navIcons[i].setImageTintList(ColorStateList.valueOf(getColor(
+                    on ? R.color.md_on_secondary_container : R.color.md_on_surface_variant)));
+            navLabels[i].setTextColor(getColor(on ? R.color.md_on_surface : R.color.md_on_surface_variant));
+            navLabels[i].setTypeface(Typeface.create(on ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
+            ((View) navLabels[i].getParent()).setSelected(on);
+        }
+        ((TextView) findViewById(R.id.top_title)).setText(TITLES[index]);
+        refresh();
+    }
+
+    private void refresh() {
+        switch (tab) {
+            case TAB_HOME: refreshHome(); break;
+            case TAB_NETWORKS: refreshNetworks(); break;
+            case TAB_DETAILS: refreshDetails(); break;
+            default: refreshSettings(); break;
+        }
+    }
+
+    // ---------------------------------------------------------------- home
+
+    private void setUpHome() {
+        swEnabled = findViewById(R.id.sw_enabled);
         swEnabled.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton v, boolean on) {
+                if (binding) return;
                 if (on && !store.acceptTerms() && !store.isEnabled()) askAboutTerms();
-                setEnabled(on);
+                store.setEnabled(on);
+                if (on) MonitorService.start(MainActivity.this); else MonitorService.stop(MainActivity.this);
+                refreshHome();
+                refreshSoon();
             }
         });
-        swTerms.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(CompoundButton v, boolean on) { store.setAcceptTerms(on); }
-        });
-        swNotify.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(CompoundButton v, boolean on) { store.setNotifySuccess(on); }
-        });
-
-        click(R.id.btn_save, new Runnable() { @Override public void run() { saveProfile(); } });
-        click(R.id.btn_check, new Runnable() {
+        Ui.click(findViewById(R.id.btn_check), new Runnable() {
             @Override public void run() {
                 if (!store.isEnabled()) { toast(R.string.turn_on_first); return; }
                 MonitorService.checkNow(MainActivity.this);
@@ -76,17 +216,117 @@ public final class MainActivity extends Activity {
                 refreshSoon();
             }
         });
-        click(R.id.btn_open, new Runnable() {
+        Ui.click(findViewById(R.id.btn_open), new Runnable() {
             @Override public void run() { startActivity(new Intent(MainActivity.this, PortalActivity.class)); }
         });
-        click(R.id.btn_forget, new Runnable() {
-            @Override public void run() { store.forgetAll(); refresh(); }
+        Ui.click(findViewById(R.id.stat_networks), new Runnable() {
+            @Override public void run() { select(TAB_NETWORKS); }
         });
-        click(R.id.btn_export, new Runnable() {
+        Ui.click(findViewById(R.id.stat_failures), new Runnable() {
+            @Override public void run() { select(TAB_NETWORKS); }
+        });
+        Ui.click(findViewById(R.id.btn_see_all), new Runnable() {
+            @Override public void run() { startActivity(new Intent(MainActivity.this, LogActivity.class)); }
+        });
+    }
+
+    private void refreshHome() {
+        boolean on = store.isEnabled();
+        binding = true;
+        swEnabled.setChecked(on);
+        binding = false;
+
+        View hero = findViewById(R.id.hero);
+        hero.setBackgroundResource(on ? R.drawable.bg_card_hero_on : R.drawable.bg_card_hero_off);
+        int fg = getColor(on ? R.color.md_on_primary_container : R.color.md_on_surface);
+        ImageView icon = findViewById(R.id.hero_icon);
+        icon.setImageResource(on ? R.drawable.ic_check_circle : R.drawable.ic_pause_circle);
+        icon.setImageTintList(ColorStateList.valueOf(on ? getColor(R.color.md_primary) : getColor(R.color.md_on_surface_variant)));
+        TextView title = findViewById(R.id.hero_title);
+        TextView sub = findViewById(R.id.hero_sub);
+        title.setText(on ? R.string.hero_on : R.string.hero_off);
+        title.setTextColor(fg);
+        sub.setTextColor(fg);
+        swEnabled.setTextColor(fg);
+        if (!on) {
+            sub.setText(R.string.hero_sub_off);
+        } else if (PortalSolver.isBusy()) {
+            sub.setText(R.string.hero_sub_busy);
+        } else if (PortalDetector.findWifi(this) == null) {
+            sub.setText(R.string.hero_sub_waiting);
+        } else {
+            String ssid = PortalDetector.currentSsid(this);
+            sub.setText(ssid.isEmpty() ? getString(R.string.hero_sub_wifi) : getString(R.string.ssid_shown, ssid));
+        }
+
+        ((TextView) findViewById(R.id.stat_networks_n)).setText(String.valueOf(store.recipeCount()));
+        ((TextView) findViewById(R.id.stat_failures_n)).setText(String.valueOf(FailureLog.count(this)));
+
+        // Setup steps that are still open.
+        LinearLayout rows = findViewById(R.id.setup_rows);
+        rows.removeAllViews();
+        if (!store.hasAnyDetails()) {
+            addSetupRow(rows, R.drawable.ic_person, R.string.setup_details, new Runnable() {
+                @Override public void run() { select(TAB_DETAILS); }
+            });
+        }
+        if (Build.VERSION.SDK_INT >= 33 && !notificationsAllowed()) {
+            addSetupRow(rows, R.drawable.ic_bell, R.string.setup_notifications, new Runnable() {
+                @Override public void run() { askNotifications(); }
+            });
+        }
+        if (!batteryUnrestricted()) {
+            addSetupRow(rows, R.drawable.ic_battery, R.string.setup_battery, new Runnable() {
+                @Override public void run() { openBatterySettings(); }
+            });
+        }
+        findViewById(R.id.setup_card).setVisibility(rows.getChildCount() == 0 ? View.GONE : View.VISIBLE);
+
+        LinearLayout recent = findViewById(R.id.recent);
+        recent.removeAllViews();
+        List<String[]> entries = store.logEntries(3);
+        if (entries.isEmpty()) {
+            TextView t = new TextView(this);
+            t.setTextAppearance(R.style.Text_Body);
+            t.setText(R.string.recent_empty);
+            recent.addView(t);
+        }
+        for (String[] e : entries) recent.addView(LogActivity.logRow(inflater, recent, e));
+        findViewById(R.id.btn_see_all).setVisibility(entries.isEmpty() ? View.INVISIBLE : View.VISIBLE);
+    }
+
+    private void addSetupRow(LinearLayout parent, int icon, int text, Runnable action) {
+        View v = inflater.inflate(R.layout.item_setup, parent, false);
+        ((ImageView) v.findViewById(R.id.item_icon)).setImageResource(icon);
+        ((TextView) v.findViewById(R.id.item_title)).setText(text);
+        Ui.click(v, action);
+        parent.addView(v);
+    }
+
+    // ---------------------------------------------------------------- networks
+
+    private void setUpNetworks() {
+        Ui.click(findViewById(R.id.btn_forget), new Runnable() {
+            @Override public void run() {
+                Ui.confirm(MainActivity.this, R.string.forget_title, R.string.forget_body, R.string.btn_forget_confirm,
+                        new Runnable() { @Override public void run() { store.forgetAll(); refresh(); } });
+            }
+        });
+        Ui.click(findViewById(R.id.btn_delete_failures), new Runnable() {
+            @Override public void run() {
+                Ui.confirm(MainActivity.this, R.string.delete_failures_title, R.string.delete_failures_body,
+                        R.string.btn_delete_confirm,
+                        new Runnable() { @Override public void run() { FailureLog.deleteAll(MainActivity.this); refresh(); } });
+            }
+        });
+        Ui.click(findViewById(R.id.btn_failures_help), new Runnable() {
+            @Override public void run() { HelpActivity.open(MainActivity.this, R.id.help_failures); }
+        });
+        Ui.click(findViewById(R.id.btn_export), new Runnable() {
             @Override public void run() {
                 if (FailureLog.count(MainActivity.this) == 0) { toast(R.string.export_empty); return; }
-                String name = "wifi-autologin-failures-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmm",
-                        java.util.Locale.ROOT).format(new java.util.Date()) + ".zip";
+                String name = "wifi-autologin-failures-"
+                        + new SimpleDateFormat("yyyyMMdd-HHmm", Locale.ROOT).format(new Date()) + ".zip";
                 Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT)
                         .addCategory(Intent.CATEGORY_OPENABLE)
                         .setType("application/zip")
@@ -94,35 +334,48 @@ public final class MainActivity extends Activity {
                 startActivityForResult(i, REQ_EXPORT);
             }
         });
-        click(R.id.btn_delete_failures, new Runnable() {
-            @Override public void run() { FailureLog.deleteAll(MainActivity.this); refresh(); }
-        });
-        click(R.id.btn_clear_log, new Runnable() {
-            @Override public void run() { store.clearLog(); refresh(); }
-        });
-        click(R.id.btn_location, new Runnable() {
-            @Override public void run() {
-                requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
-                        Manifest.permission.ACCESS_COARSE_LOCATION}, 2);
-            }
-        });
-        click(R.id.btn_battery, new Runnable() {
-            @Override public void run() {
-                try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
-                catch (RuntimeException e) { toast(R.string.battery_fallback); }
-            }
-        });
-
-        if (Build.VERSION.SDK_INT >= 33 &&
-                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
-        }
-        if (store.isEnabled()) MonitorService.start(this);
     }
 
-    @Override protected void onResume() {
-        super.onResume();
-        refresh();
+    private void refreshNetworks() {
+        SimpleDateFormat df = new SimpleDateFormat("d MMM", Locale.getDefault());
+
+        LinearLayout nets = findViewById(R.id.list_networks);
+        nets.removeAllViews();
+        JSONObject all = store.allRecipes();
+        Iterator<String> it = all.keys();
+        while (it.hasNext()) {
+            String host = it.next();
+            JSONObject r = all.optJSONObject(host);
+            if (r == null) continue;
+            String ssid = r.optString("ssid", "");
+            StringBuilder sub = new StringBuilder();
+            if (!ssid.isEmpty()) sub.append(host).append(" · ");
+            int n = r.optInt("successes", 0);
+            sub.append(getResources().getQuantityString(R.plurals.net_signins, n, n));
+            long last = r.optLong("lastUsed", 0);
+            if (last > 0) sub.append(" · ").append(getString(R.string.net_last, df.format(new Date(last))));
+            String chip = "from you".equals(r.optString("source")) ? getString(R.string.net_from_you) : null;
+            nets.addView(Ui.listItem(inflater, nets, R.drawable.ic_wifi, false,
+                    ssid.isEmpty() ? host : ssid, sub, chip));
+        }
+        findViewById(R.id.btn_forget).setVisibility(nets.getChildCount() == 0 ? View.GONE : View.VISIBLE);
+        if (nets.getChildCount() == 0) {
+            nets.addView(Ui.emptyItem(inflater, nets, R.drawable.ic_wifi, getString(R.string.networks_empty)));
+        }
+
+        LinearLayout fails = findViewById(R.id.list_failures);
+        fails.removeAllViews();
+        SimpleDateFormat tf = new SimpleDateFormat("d MMM HH:mm", Locale.getDefault());
+        for (JSONObject r : FailureLog.reports(this)) {
+            String ssid = r.optString("ssid"), portal = r.optString("portal");
+            String sub = tf.format(new Date(r.optLong("time"))) + " · " + r.optString("reason");
+            String chip = r.optBoolean("manual") ? getString(R.string.chip_your_steps) : null;
+            fails.addView(Ui.listItem(inflater, fails, R.drawable.ic_warning, true,
+                    ssid.isEmpty() ? portal : ssid, sub, chip));
+        }
+        boolean none = fails.getChildCount() == 0;
+        findViewById(R.id.failure_actions).setVisibility(none ? View.GONE : View.VISIBLE);
+        if (none) fails.addView(Ui.emptyItem(inflater, fails, R.drawable.ic_check_circle, getString(R.string.failures_none)));
     }
 
     @Override protected void onActivityResult(int req, int result, Intent data) {
@@ -136,10 +389,170 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void setEnabled(boolean on) {
-        store.setEnabled(on);
-        if (on) MonitorService.start(this); else MonitorService.stop(this);
-        refreshSoon();
+    // ---------------------------------------------------------------- details
+
+    private void setUpDetails() {
+        for (int i = 0; i < FIELD_IDS.length; i++) {
+            final String key = Store.PROFILE_KEYS[i];
+            EditText f = findViewById(FIELD_IDS[i]);
+            f.setText(store.profile(key));
+            f.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+                @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+                @Override public void afterTextChanged(Editable s) { store.setProfile(key, s.toString()); }
+            });
+        }
+        domainField = findViewById(R.id.f_domain);
+        domainField.setText(store.emailDomain());
+        domainField.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean has) { if (!has) saveDomain(true); }
+        });
+        swEmailEach = findViewById(R.id.sw_email_each);
+        swEmailEach.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton v, boolean on) {
+                if (binding) return;
+                store.setEmailPerConnection(on);
+                refreshDetails();
+            }
+        });
+        Ui.click(findViewById(R.id.btn_email_help), new Runnable() {
+            @Override public void run() { HelpActivity.open(MainActivity.this, R.id.help_email); }
+        });
+    }
+
+    /** Saves the email domain. showResult: rewrite the field to the cleaned value or flag it as wrong. */
+    private void saveDomain(boolean showResult) {
+        if (domainField == null) return;
+        String raw = domainField.getText().toString().trim();
+        String clean = Store.cleanDomain(raw);
+        store.setEmailDomain(clean);
+        if (!showResult) return;
+        if (!raw.isEmpty() && clean.isEmpty()) {
+            domainField.setError(getString(R.string.domain_invalid));
+        } else {
+            domainField.setError(null);
+            if (!clean.equals(raw)) domainField.setText(clean);
+        }
+        refreshDetails();
+    }
+
+    private void refreshDetails() {
+        binding = true;
+        swEmailEach.setChecked(store.emailPerConnection());
+        binding = false;
+        boolean hasDomain = !store.emailDomain().isEmpty();
+        swEmailEach.setEnabled(hasDomain);
+        swEmailEach.setAlpha(hasDomain ? 1f : 0.5f);
+        List<String> addrs = store.generatedEmailList();
+        TextView title = findViewById(R.id.gen_title);
+        TextView list = findViewById(R.id.gen_list);
+        title.setText(store.emailPerConnection() ? R.string.gen_recent : R.string.gen_per_network);
+        StringBuilder sb = new StringBuilder();
+        for (String a : addrs) { if (sb.length() > 0) sb.append('\n'); sb.append(a); }
+        list.setText(sb);
+        int vis = addrs.isEmpty() ? View.GONE : View.VISIBLE;
+        title.setVisibility(vis);
+        list.setVisibility(vis);
+    }
+
+    // ---------------------------------------------------------------- settings
+
+    private void setUpSettings() {
+        swTerms = findViewById(R.id.sw_terms);
+        swNotify = findViewById(R.id.sw_notify);
+        Ui.click(findViewById(R.id.row_terms), new Runnable() {
+            @Override public void run() { store.setAcceptTerms(!store.acceptTerms()); refreshSettings(); }
+        });
+        Ui.click(findViewById(R.id.row_notify), new Runnable() {
+            @Override public void run() { store.setNotifySuccess(!store.notifySuccess()); refreshSettings(); }
+        });
+        Ui.click(findViewById(R.id.row_battery), new Runnable() {
+            @Override public void run() { openBatterySettings(); }
+        });
+        Ui.click(findViewById(R.id.row_location), new Runnable() {
+            @Override public void run() {
+                if (locationAllowed()) { openAppSettings(); return; }
+                askPermission(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION}, "askedLocation", REQ_LOCATION);
+            }
+        });
+        Ui.click(findViewById(R.id.row_notifications), new Runnable() {
+            @Override public void run() { askNotifications(); }
+        });
+        Ui.click(findViewById(R.id.row_log), new Runnable() {
+            @Override public void run() { startActivity(new Intent(MainActivity.this, LogActivity.class)); }
+        });
+        Ui.click(findViewById(R.id.row_help), new Runnable() {
+            @Override public void run() { HelpActivity.open(MainActivity.this, 0); }
+        });
+        String version = "";
+        try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+        catch (PackageManager.NameNotFoundException ignored) { }
+        ((TextView) findViewById(R.id.sub_version)).setText(version);
+        findViewById(R.id.row_version).setClickable(false);
+        findViewById(R.id.row_version).setBackground(null);
+    }
+
+    private void refreshSettings() {
+        swTerms.setChecked(store.acceptTerms());
+        swNotify.setChecked(store.notifySuccess());
+        ((TextView) findViewById(R.id.sub_battery)).setText(
+                batteryUnrestricted() ? R.string.row_battery_ok : R.string.row_battery_no);
+        ((TextView) findViewById(R.id.sub_location)).setText(
+                locationAllowed() ? R.string.row_location_ok : R.string.row_location_no);
+        findViewById(R.id.row_notifications).setVisibility(
+                Build.VERSION.SDK_INT >= 33 && !notificationsAllowed() ? View.VISIBLE : View.GONE);
+    }
+
+    // ---------------------------------------------------------------- permissions and system settings
+
+    private boolean notificationsAllowed() {
+        return Build.VERSION.SDK_INT < 33
+                || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private boolean locationAllowed() {
+        return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private boolean batteryUnrestricted() {
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        return pm == null || pm.isIgnoringBatteryOptimizations(getPackageName());
+    }
+
+    private void askNotifications() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        askPermission(new String[]{Manifest.permission.POST_NOTIFICATIONS}, "askedNotifications", REQ_NOTIFICATIONS);
+    }
+
+    /** Asks for a permission, or opens the app's settings once Android won't show the prompt any more. */
+    private void askPermission(String[] perms, String flag, int req) {
+        if (store.flag(flag) && !shouldShowRequestPermissionRationale(perms[0])) {
+            toast(R.string.permission_in_settings);
+            openAppSettings();
+            return;
+        }
+        store.setFlag(flag);
+        requestPermissions(perms, req);
+    }
+
+    @Override public void onRequestPermissionsResult(int req, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(req, perms, results);
+        if (req == REQ_NOTIFICATIONS) store.setFlag("askedNotifications");
+        refresh();
+    }
+
+    private void openBatterySettings() {
+        try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
+        catch (RuntimeException e) { Toast.makeText(this, R.string.battery_fallback, Toast.LENGTH_LONG).show(); }
+    }
+
+    private void openAppSettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", getPackageName(), null)));
+        } catch (RuntimeException ignored) { }
     }
 
     private void askAboutTerms() {
@@ -147,42 +560,14 @@ public final class MainActivity extends Activity {
                 .setTitle(R.string.terms_dialog_title)
                 .setMessage(R.string.terms_dialog_body)
                 .setPositiveButton(R.string.terms_dialog_yes, new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) { swTerms.setChecked(true); }
+                    @Override public void onClick(DialogInterface d, int w) { store.setAcceptTerms(true); refresh(); }
                 })
                 .setNegativeButton(R.string.terms_dialog_no, null)
                 .show();
     }
 
-    private void saveProfile() {
-        for (int i = 0; i < fieldIds.length; i++) {
-            store.setProfile(Store.PROFILE_KEYS[i], ((EditText) findViewById(fieldIds[i])).getText().toString());
-        }
-        String rawDomain = ((EditText) findViewById(R.id.f_domain)).getText().toString().trim();
-        String domain = Store.cleanDomain(rawDomain);
-        store.setEmailDomain(domain);
-        ((EditText) findViewById(R.id.f_domain)).setText(domain);
-        toast(!rawDomain.isEmpty() && domain.isEmpty() ? R.string.domain_invalid : R.string.saved);
-        refresh();
-    }
-
-    private void refresh() {
-        String gen = store.describeGeneratedEmails();
-        networks.setText(gen.isEmpty() ? store.describeRecipes() : store.describeRecipes() + "\n\n" + gen);
-        log.setText(store.logText());
-        ((TextView) findViewById(R.id.failures)).setText(FailureLog.describe(this));
-        String ssid = PortalDetector.currentSsid(this);
-        ((TextView) findViewById(R.id.ssid_hint)).setText(ssid.isEmpty()
-                ? getString(R.string.ssid_hidden) : getString(R.string.ssid_shown, ssid));
-    }
-
     private void refreshSoon() {
-        log.postDelayed(new Runnable() { @Override public void run() { refresh(); } }, 3000);
-    }
-
-    private void click(int id, final Runnable r) {
-        findViewById(id).setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { r.run(); }
-        });
+        main.postDelayed(new Runnable() { @Override public void run() { refresh(); } }, 3000);
     }
 
     private void toast(int res) { Toast.makeText(this, res, Toast.LENGTH_SHORT).show(); }

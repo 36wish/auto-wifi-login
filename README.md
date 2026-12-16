@@ -3,6 +3,20 @@
 Gets you through WiFi login pages ("captive portals") at hotels, airports, cafes and campuses
 without touching the screen, and works out new networks on its own.
 
+![Home, Networks, Details and Settings in light mode, and Home in dark mode](docs/screenshots.png)
+
+## The app
+
+Four pages behind a bottom navigation bar, in a Material 3 style with light and dark themes:
+
+- **Home:** whether auto sign-in is on, the current network, Check now and Open login page,
+  open setup steps, counts, and recent activity.
+- **Networks:** networks it has learned, and login pages it couldn't get through, with export as zip.
+- **Details:** what login forms may ask for, plus the email domain for made-up addresses. Saved as you type.
+- **Settings:** accepting terms, notifications, background running, WiFi names, the activity log and version.
+
+Longer explanations live on a separate How it works page, opened from the help button or a Learn more link.
+
 ## How it works
 
 1. **Watch.** A small foreground service listens for WiFi network changes (no polling, so no battery
@@ -83,6 +97,12 @@ the last one. One-time setup in the repo's *Settings > Secrets and variables > A
 ```
 cd tools/test-solver && npm install && npm test
 ```
+
+## Previewing the screens
+
+`tools/ui-preview/run.sh` renders every screen off-device with Robolectric (Maven needed) after a
+build from `tools/build-apk.sh`, and writes PNGs to `tools/ui-preview/shots`. It catches layout
+inflation errors and shows light and dark mode without a phone.
 
 ## Limits
 

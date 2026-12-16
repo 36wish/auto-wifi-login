@@ -11,7 +11,6 @@ import android.os.Looper;
 import android.view.View;
 import android.webkit.ValueCallback;
 import android.webkit.WebView;
-import android.widget.Button;
 import android.widget.TextView;
 
 import org.json.JSONException;
@@ -33,6 +32,7 @@ public final class PortalActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private WebView web;
     private TextView status;
+    private TextView title;
     private PortalSolver solver;
     private CaptivePortal systemPortal;
     private String recorder;
@@ -43,8 +43,10 @@ public final class PortalActivity extends Activity {
         setContentView(R.layout.activity_portal);
         web = findViewById(R.id.web);
         status = findViewById(R.id.status);
-        Button auto = findViewById(R.id.btn_auto);
-        Button close = findViewById(R.id.btn_close);
+        Ui.systemBars(this);
+        title = findViewById(R.id.top_title);
+        View auto = findViewById(R.id.btn_auto);
+        View close = findViewById(R.id.btn_back);
         auto.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (solver != null) { status.setText(R.string.portal_trying); solver.solveOnce(); }
@@ -79,7 +81,7 @@ public final class PortalActivity extends Activity {
             return;
         }
         String ssid = PortalDetector.currentSsid(this);
-        setTitle(ssid.isEmpty() ? getString(R.string.portal_title) : ssid);
+        title.setText(ssid.isEmpty() ? getString(R.string.portal_title) : ssid);
         status.setText(R.string.portal_hint);
         solver = new PortalSolver(this, network, ssid, url, false, web, new PortalSolver.Listener() {
             @Override public void onStatus(String msg) { status.setText(msg); }
