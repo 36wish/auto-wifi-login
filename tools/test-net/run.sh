@@ -3,7 +3,7 @@
 # Run tools/build-apk.sh first (it leaves the compiled classes and android.jar behind).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-classes=/tmp/cpa-build/classes
+classes="${OUT_DIR:-/tmp/cpa-build}/classes"
 jar="${ANDROID_JAR:-$HOME/.cache/cpa/android-all-34.jar}"
 out="$(mktemp -d)"
 javac -nowarn -cp "$classes:$jar" -d "$out" "$here"/src/com/captiveautologin/*.java

@@ -49,6 +49,11 @@ jobs:
           bash tools/build-apk.sh
           mv "$OUT_DIR/WiFiAutologin.apk" "WiFiAutologin-$VERSION_NAME.apk"
 
+      - name: Test the network client
+        env:
+          OUT_DIR: ${{ runner.temp }}/out
+        run: bash tools/test-net/run.sh
+
       - name: Remove the signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/signing.keystore"
