@@ -165,6 +165,14 @@ public final class Net {
         LinkProperties lp = cm.getLinkProperties(network);
         if (lp == null) return null;
         List<InetAddress> servers = new ArrayList<>(lp.getDnsServers());
+        // Many hotspots also answer lookups on the router itself, even when the servers they hand out don't reply.
+        try {
+            for (android.net.RouteInfo ri : lp.getRoutes()) {
+                if (ri.isDefaultRoute() && ri.hasGateway() && ri.getGateway() != null && !servers.contains(ri.getGateway())) {
+                    servers.add(ri.getGateway());
+                }
+            }
+        } catch (RuntimeException | LinkageError ignored) { }
         if (servers.isEmpty()) return null;
         // Try IPv4 servers first: hotspots usually only answer there.
         Collections.sort(servers, new java.util.Comparator<InetAddress>() {
@@ -348,7 +356,7 @@ public final class Net {
                     req.append("Cookie: ").append(ck).append("\r\n");
                 }
             }
-            req.append("Accept-Encoding: gzip, deflate\r\n");
+            req.append("Accept-Encoding: gzip\r\n");
             if (body != null || method.equals("POST") || method.equals("PUT") || method.equals("PATCH")) {
                 req.append("Content-Length: ").append(body == null ? 0 : body.length).append("\r\n");
             }
@@ -397,10 +405,8 @@ public final class Net {
             } else raw = readAll(in);
 
             String enc = r.header("content-encoding");
-            if (enc != null && raw.length > 0) {
-                enc = enc.trim().toLowerCase(Locale.ROOT);
-                if (enc.equals("gzip") || enc.equals("x-gzip")) raw = readAll(new GZIPInputStream(new java.io.ByteArrayInputStream(raw)));
-                else if (enc.equals("deflate")) raw = readAll(new InflaterInputStream(new java.io.ByteArrayInputStream(raw)));
+            if (enc != null) {
+                raw = decode(enc, raw);
                 r.headers.remove("content-encoding");
             }
             r.body = raw;
@@ -408,6 +414,30 @@ public final class Net {
         } finally {
             try { sock.close(); } catch (IOException ignored) { }
         }
+    }
+
+    /**
+     * Unpack a body sent with Content-Encoding. Hotspots often get this wrong: "deflate" without the
+     * zlib header, or a label on a body that isn't packed at all. Anything that won't unpack is kept as it came.
+     */
+    static byte[] decode(String enc, byte[] raw) {
+        if (enc == null || raw == null || raw.length == 0) return raw;
+        enc = enc.trim().toLowerCase(Locale.ROOT);
+        boolean gzipMagic = raw.length >= 2 && (raw[0] & 0xff) == 0x1f && (raw[1] & 0xff) == 0x8b;
+        if (gzipMagic) {
+            try { return nonEmpty(readAll(new GZIPInputStream(new java.io.ByteArrayInputStream(raw))), raw); } catch (IOException ignored) { }
+        }
+        if (enc.equals("deflate") || enc.equals("gzip") || enc.equals("x-gzip")) {
+            try { return nonEmpty(readAll(new InflaterInputStream(new java.io.ByteArrayInputStream(raw))), raw); } catch (IOException ignored) { }
+            try {
+                return nonEmpty(readAll(new InflaterInputStream(new java.io.ByteArrayInputStream(raw), new java.util.zip.Inflater(true))), raw);
+            } catch (IOException ignored) { }
+        }
+        return raw;
+    }
+
+    private static byte[] nonEmpty(byte[] unpacked, byte[] raw) {
+        return unpacked.length > 0 ? unpacked : raw;
     }
 
     private static Socket tls(Socket plain, String host, int port) throws IOException {

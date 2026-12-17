@@ -375,19 +375,35 @@ public final class PortalSolver {
             if (code < 100 || code > 599 || (code >= 300 && code < 400)) code = 200;
             String reason = r.reason == null || r.reason.isEmpty() ? "OK" : r.reason;
             return response(code, reason, mime == null ? "application/octet-stream" : mime, charset, out, data);
+        } catch (java.net.UnknownHostException e) {
+            // The WiFi's own DNS didn't answer either. Unless Private DNS is in the way, let the page load
+            // the normal way: the phone's lookup may only have been slow when direct mode was switched on.
+            if (!Net.privateDnsStrict(ctx, network)) {
+                noteLater(new String[] {"event", "lookup fallback", "url", url});
+                return null;
+            }
+            return failDirect(url, "couldn't look up " + e.getMessage(), req.isForMainFrame(), nav);
         } catch (IOException | RuntimeException e) {
             String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             if (e instanceof javax.net.ssl.SSLException) msg = "certificate problem: " + msg;
-            noteLoadErrorLater(url, msg, req.isForMainFrame());
-            byte[] page = new byte[0];
-            if (nav) {
-                try {
-                    page = ("<!doctype html><meta name=viewport content=\"width=device-width\"><body style=\"font:16px sans-serif;padding:24px\">"
-                            + "<h3>This page couldn't be loaded</h3><p>" + html(msg) + "</p><p>" + html(url) + "</p>").getBytes("UTF-8");
-                } catch (IOException ignored) { }
-            }
-            return response(502, "Bad Gateway", "text/html", "UTF-8", noStore(), page);
+            return failDirect(url, msg, req.isForMainFrame(), nav);
         }
+    }
+
+    private WebResourceResponse failDirect(String url, String msg, boolean mainFrame, boolean nav) {
+        noteLoadErrorLater(url, msg, mainFrame);
+        byte[] page = new byte[0];
+        if (nav) {
+            try {
+                page = ("<!doctype html><meta name=viewport content=\"width=device-width\"><body style=\"font:16px sans-serif;padding:24px\">"
+                        + "<h3>This page couldn't be loaded</h3><p>" + html(msg) + "</p><p>" + html(url) + "</p>").getBytes("UTF-8");
+            } catch (IOException ignored) { }
+        }
+        return response(502, "Bad Gateway", "text/html", "UTF-8", noStore(), page);
+    }
+
+    private void noteLater(final String[] kv) {
+        main.post(new Runnable() { @Override public void run() { note(kv); } });
     }
 
     private static WebResourceResponse response(int code, String reason, String mime, String charset,
