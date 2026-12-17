@@ -110,6 +110,13 @@ the last one. One-time setup in the repo's *Settings > Secrets and variables > A
 cd tools/test-solver && npm install && npm test
 ```
 
+**Network tests** (feeds badly formed hotspot replies through the app's own HTTP client: mislabelled
+packing, missing status lines, wrong lengths, odd DNS replies, wrong page types). Run after a build:
+
+```
+bash tools/test-net/run.sh
+```
+
 ## Previewing the screens
 
 `tools/ui-preview/run.sh` renders every screen off-device with Robolectric (Maven needed) after a

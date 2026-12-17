@@ -68,7 +68,7 @@ public final class Net {
     private static final int CONNECT_MS = 10_000;
     private static final int READ_MS = 20_000;
     private static final int MAX_BODY = 20 * 1024 * 1024;
-    private static final long CACHE_MS = 120_000;
+    private static final long CACHE_MS = 30_000; // short: before login a hotspot may answer every name with its own address
     private static final SecureRandom RNG = new SecureRandom();
 
     private static final class Cached { InetAddress[] addrs; long at; }
@@ -209,8 +209,10 @@ public final class Net {
             while (System.currentTimeMillis() < until) {
                 DatagramPacket p = new DatagramPacket(buf, buf.length);
                 ds.receive(p);
-                if (!p.getAddress().equals(server) || p.getLength() < 12) continue;
-                List<InetAddress> r = parseAnswer(buf, p.getLength(), id, qtype);
+                // Some hotspots answer from another address than the one asked (the router answers for the
+                // server it handed out), so match the reply by its id and question, not by who sent it.
+                if (p.getLength() < 12) continue;
+                List<InetAddress> r = parseAnswer(buf, p.getLength(), id, qtype, host);
                 if (r != null) return r;
             }
             return null;
@@ -242,6 +244,11 @@ public final class Net {
 
     /** Addresses of the wanted type from a DNS reply; null if the reply isn't ours or is malformed. */
     static List<InetAddress> parseAnswer(byte[] m, int len, int id, int qtype) {
+        return parseAnswer(m, len, id, qtype, null);
+    }
+
+    /** As above; with host, the reply must also repeat our question for that name. */
+    static List<InetAddress> parseAnswer(byte[] m, int len, int id, int qtype, String host) {
         try {
             if (((m[0] & 0xff) << 8 | (m[1] & 0xff)) != id) return null;
             if ((m[2] & 0x80) == 0) return null; // not a response
@@ -251,6 +258,12 @@ public final class Net {
             List<InetAddress> out = new ArrayList<>();
             if (rcode != 0) return out;
             int pos = 12;
+            if (host != null) {
+                if (qd < 1) return null;
+                String asked = readName(m, pos, len);
+                String want = host.endsWith(".") ? host.substring(0, host.length() - 1) : host;
+                if (asked == null || !asked.equalsIgnoreCase(java.net.IDN.toASCII(want))) return null;
+            }
             for (int i = 0; i < qd; i++) { pos = skipName(m, pos, len); pos += 4; }
             for (int i = 0; i < an && pos < len; i++) {
                 pos = skipName(m, pos, len);
@@ -269,6 +282,21 @@ public final class Net {
         } catch (RuntimeException | UnknownHostException e) {
             return null;
         }
+    }
+
+    /** The name at pos, without following compression pointers (a question name is never compressed). */
+    private static String readName(byte[] m, int pos, int len) {
+        StringBuilder sb = new StringBuilder();
+        while (pos < len) {
+            int l = m[pos] & 0xff;
+            if (l == 0) return sb.toString();
+            if ((l & 0xc0) != 0) return null;
+            if (pos + 1 + l > len) return null;
+            if (sb.length() > 0) sb.append('.');
+            for (int i = 0; i < l; i++) sb.append((char) (m[pos + 1 + i] & 0xff));
+            pos += l + 1;
+        }
+        return null;
     }
 
     private static int skipName(byte[] m, int pos, int len) {
@@ -369,25 +397,49 @@ public final class Net {
             InputStream in = new BufferedInputStream(sock.getInputStream());
             Response r = new Response();
             r.url = url;
+            byte[] headless = null; // a reply with no status line at all: the whole reply is the page
             do {
                 r.headers.clear();
                 String status = readLine(in);
+                // Some hotspots put blank lines before the status line.
+                for (int blank = 0; status != null && status.trim().isEmpty() && blank < 8; blank++) status = readLine(in);
                 if (status == null) throw new IOException("empty reply from " + host);
-                String[] parts = status.split(" ", 3);
-                if (parts.length < 2 || !parts[0].startsWith("HTTP/")) throw new IOException("not an HTTP reply");
-                r.code = Integer.parseInt(parts[1].trim());
+                String st = status.trim();
+                if (!st.regionMatches(true, 0, "HTTP/", 0, 5)) {
+                    // No headers, just a page (old-style reply some hotspot software still sends).
+                    ByteArrayOutputStream rest = new ByteArrayOutputStream();
+                    rest.write(status.getBytes("ISO-8859-1"));
+                    rest.write('\n');
+                    try { rest.write(readAll(in)); } catch (java.net.SocketTimeoutException ignored) { }
+                    headless = rest.toByteArray();
+                    r.code = 200;
+                    r.reason = "OK";
+                    break;
+                }
+                String[] parts = st.split("\\s+", 3);
+                int code = -1;
+                if (parts.length >= 2) {
+                    String digits = parts[1].replaceAll("[^0-9].*$", "");
+                    try { code = Integer.parseInt(digits); } catch (NumberFormatException ignored) { }
+                }
+                if (code < 100 || code > 999) throw new IOException("odd reply from " + host + ": " + st);
+                r.code = code;
                 r.reason = parts.length > 2 ? parts[2].trim() : "";
                 String line;
                 while ((line = readLine(in)) != null && !line.isEmpty()) {
                     int c = line.indexOf(':');
                     if (c <= 0) continue;
                     String k = line.substring(0, c).trim().toLowerCase(Locale.ROOT);
-                    String v = line.substring(c + 1).trim();
+                    String v = utf8IfValid(line.substring(c + 1).trim());
                     List<String> l = r.headers.get(k);
                     if (l == null) { l = new ArrayList<>(); r.headers.put(k, l); }
                     l.add(v);
                 }
             } while (r.code >= 100 && r.code < 200);
+            if (headless != null) {
+                r.body = headless;
+                return r;
+            }
 
             if (webCookies) {
                 List<String> sc = r.headers.get("set-cookie");
@@ -397,13 +449,18 @@ public final class Net {
             boolean noBody = method.equals("HEAD") || r.code == 204 || r.code == 304;
             byte[] raw;
             if (noBody) raw = new byte[0];
-            else if ("chunked".equalsIgnoreCase(r.header("transfer-encoding"))) raw = readChunked(in);
+            else if (isChunked(r.header("transfer-encoding"))) raw = readChunked(in);
             else if (r.header("content-length") != null) {
                 long n;
                 try { n = Long.parseLong(r.header("content-length").trim()); } catch (NumberFormatException e) { n = -1; }
                 raw = n >= 0 ? readExactly(in, n) : readAll(in);
             } else raw = readAll(in);
 
+            // Packing can be named in Transfer-Encoding too ("gzip, chunked"), and a few servers do that.
+            String te = r.header("transfer-encoding");
+            if (te != null && te.toLowerCase(Locale.ROOT).replace("chunked", "").matches(".*\\b(x-)?(gzip|deflate)\\b.*")) {
+                raw = decode(te.toLowerCase(Locale.ROOT).contains("deflate") ? "deflate" : "gzip", raw);
+            }
             String enc = r.header("content-encoding");
             if (enc != null) {
                 raw = decode(enc, raw);
@@ -470,16 +527,52 @@ public final class Net {
         return sb.toString();
     }
 
-    private static byte[] readChunked(InputStream in) throws IOException {
+    static boolean isChunked(String te) {
+        if (te == null) return false;
+        for (String part : te.split(",")) if (part.trim().equalsIgnoreCase("chunked")) return true;
+        return false;
+    }
+
+    /** Header bytes arrive as ISO-8859-1 characters; turn them back into UTF-8 text when they are valid UTF-8. */
+    static String utf8IfValid(String v) {
+        boolean high = false;
+        for (int i = 0; i < v.length(); i++) if (v.charAt(i) >= 0x80) { high = true; break; }
+        if (!high) return v;
+        try {
+            byte[] b = v.getBytes("ISO-8859-1");
+            return java.nio.charset.StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                    .decode(java.nio.ByteBuffer.wrap(b)).toString();
+        } catch (IOException e) {
+            return v;
+        }
+    }
+
+    static byte[] readChunked(InputStream in) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         while (true) {
-            String line = readLine(in);
+            String line;
+            try {
+                line = readLine(in);
+            } catch (java.net.SocketTimeoutException e) {
+                if (out.size() > 0) break; // keep what came
+                throw e;
+            }
             if (line == null) break;
             int semi = line.indexOf(';');
             String hex = (semi >= 0 ? line.substring(0, semi) : line).trim();
             if (hex.isEmpty()) continue;
             int n;
-            try { n = Integer.parseInt(hex, 16); } catch (NumberFormatException e) { throw new IOException("bad chunk"); }
+            try {
+                n = Integer.parseInt(hex, 16);
+                if (n < 0) throw new NumberFormatException();
+            } catch (NumberFormatException e) {
+                // Says chunked but isn't: keep this line and everything after it as the page.
+                out.write(line.getBytes("ISO-8859-1"));
+                out.write('\n');
+                try { out.write(readAll(in)); } catch (java.net.SocketTimeoutException ignored) { }
+                break;
+            }
             if (n == 0) {
                 String t;
                 while ((t = readLine(in)) != null && !t.isEmpty()) { /* trailers */ }
@@ -497,7 +590,13 @@ public final class Net {
         byte[] b = new byte[(int) n];
         int off = 0;
         while (off < n) {
-            int r = in.read(b, off, (int) n - off);
+            int r;
+            try {
+                r = in.read(b, off, (int) n - off);
+            } catch (java.net.SocketTimeoutException e) {
+                if (off > 0) break; // a wrong Content-Length: keep what came
+                throw e;
+            }
             if (r < 0) break;
             off += r;
         }
@@ -509,11 +608,18 @@ public final class Net {
         return b;
     }
 
-    private static byte[] readAll(InputStream in) throws IOException {
+    static byte[] readAll(InputStream in) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] buf = new byte[16384];
         int n;
-        while ((n = in.read(buf)) > 0) {
+        while (true) {
+            try {
+                n = in.read(buf);
+            } catch (java.net.SocketTimeoutException e) {
+                if (out.size() > 0) break; // the server kept the line open after the page: keep what came
+                throw e;
+            }
+            if (n <= 0) break;
             out.write(buf, 0, n);
             if (out.size() > MAX_BODY) throw new IOException("page too large");
         }

@@ -65,6 +65,7 @@ public final class PortalDetector {
     public static Result probe(Context ctx, Network network) {
         String portal = null;
         boolean sawPortal = false;
+        boolean triedWifiDns = false;
         for (Probe pr : PROBES) {
             Hit h;
             URL u;
@@ -75,15 +76,17 @@ public final class PortalDetector {
             }
             try {
                 h = viaUrlConnection(network, u);
-            } catch (java.net.UnknownHostException e) {
-                if (ctx == null || network == null) continue;
+            } catch (IOException e) {
+                // A failed lookup, or a slow one that ran into the time limit, can both come from the phone's
+                // lookups being blocked on this WiFi. Try once through the WiFi's own DNS before giving up on it.
+                boolean lookupFailed = e instanceof java.net.UnknownHostException;
+                if (ctx == null || network == null || (!lookupFailed && triedWifiDns)) continue;
+                if (!lookupFailed) triedWifiDns = true;
                 try {
                     h = viaWifiDns(ctx, network, u);
                 } catch (IOException e2) {
-                    continue;
+                    continue; // try the next probe server
                 }
-            } catch (IOException e) {
-                continue; // try the next probe server
             }
             if (h.code == pr.okCode && (pr.okBody == null || h.body.contains(pr.okBody))
                     && !(pr.okCode == 204 && h.body.length() > 0)) {

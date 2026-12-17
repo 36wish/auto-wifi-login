@@ -360,8 +360,15 @@ public final class PortalSolver {
                     if (p.toLowerCase(Locale.ROOT).startsWith("charset=")) charset = p.substring(8).replace("\"", "").trim();
                 }
             }
-            if ((mime == null || mime.isEmpty()) && nav) mime = "text/html";
             byte[] data = r.body;
+            mime = fixMime(mime, data, url, nav);
+            if (charset != null) {
+                try {
+                    if (!java.nio.charset.Charset.isSupported(charset)) charset = null;
+                } catch (IllegalArgumentException e) {
+                    charset = null; // a made-up charset name: let the page's own meta tag decide
+                }
+            }
             if ("text/html".equals(mime) || "application/xhtml+xml".equals(mime)) data = injectShim(data);
             Map<String, String> out = new HashMap<>();
             for (Map.Entry<String, List<String>> h : r.headers.entrySet()) {
@@ -373,7 +380,7 @@ public final class PortalSolver {
             }
             int code = r.code;
             if (code < 100 || code > 599 || (code >= 300 && code < 400)) code = 200;
-            String reason = r.reason == null || r.reason.isEmpty() ? "OK" : r.reason;
+            String reason = asciiReason(r.reason);
             return response(code, reason, mime == null ? "application/octet-stream" : mime, charset, out, data);
         } catch (java.net.UnknownHostException e) {
             // The WiFi's own DNS didn't answer either. Unless Private DNS is in the way, let the page load
@@ -388,6 +395,68 @@ public final class PortalSolver {
             if (e instanceof javax.net.ssl.SSLException) msg = "certificate problem: " + msg;
             return failDirect(url, msg, req.isForMainFrame(), nav);
         }
+    }
+
+    /**
+     * Hotspots often label pages wrongly: a login page sent as text/plain or with no type would show as text
+     * or as a download. Go by what the bytes are when the label can't be right.
+     */
+    static String fixMime(String mime, byte[] data, String url, boolean nav) {
+        boolean generic = mime == null || mime.isEmpty() || mime.equals("text/plain")
+                || mime.equals("application/octet-stream") || mime.equals("binary/octet-stream")
+                || mime.equals("application/unknown") || mime.equals("unknown/unknown") || !mime.contains("/");
+        if (!generic) return mime;
+        if (looksLikeHtml(data)) return "text/html";
+        String path = url;
+        int q = path.indexOf('?');
+        if (q >= 0) path = path.substring(0, q);
+        int hash = path.indexOf('#');
+        if (hash >= 0) path = path.substring(0, hash);
+        path = path.toLowerCase(Locale.ROOT);
+        if (path.endsWith(".js") || path.endsWith(".mjs")) return "application/javascript";
+        if (path.endsWith(".css")) return "text/css";
+        if (path.endsWith(".json")) return "application/json";
+        if (path.endsWith(".svg")) return "image/svg+xml";
+        if (path.endsWith(".png")) return "image/png";
+        if (path.endsWith(".jpg") || path.endsWith(".jpeg")) return "image/jpeg";
+        if (path.endsWith(".gif")) return "image/gif";
+        if (path.endsWith(".webp")) return "image/webp";
+        if (path.endsWith(".ico")) return "image/x-icon";
+        if (path.endsWith(".woff")) return "font/woff";
+        if (path.endsWith(".woff2")) return "font/woff2";
+        if (path.endsWith(".html") || path.endsWith(".htm") || path.endsWith(".php") || path.endsWith(".asp")
+                || path.endsWith(".aspx") || path.endsWith(".jsp")) return "text/html";
+        if (mime == null || mime.isEmpty() || !mime.contains("/")) return nav ? "text/html" : "application/octet-stream";
+        return mime;
+    }
+
+    /** True if the bytes start like an HTML page (after a byte-order mark, spaces and comments). */
+    static boolean looksLikeHtml(byte[] data) {
+        if (data == null || data.length == 0) return false;
+        int n = Math.min(data.length, 1024);
+        String head;
+        try {
+            head = new String(data, 0, n, "ISO-8859-1");
+        } catch (IOException e) {
+            return false;
+        }
+        if (head.startsWith("\u00ef\u00bb\u00bf")) head = head.substring(3);
+        head = head.replaceAll("(?s)^\\s*(<!--.*?-->\\s*)*", "").toLowerCase(Locale.ROOT);
+        return head.startsWith("<!doctype html") || head.startsWith("<html") || head.startsWith("<head")
+                || head.startsWith("<body") || head.startsWith("<form") || head.startsWith("<meta")
+                || head.startsWith("<script") || head.startsWith("<title");
+    }
+
+    /** WebView refuses a status text that is empty or not plain ASCII, so tidy it. */
+    static String asciiReason(String reason) {
+        if (reason == null) return "OK";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < reason.length(); i++) {
+            char c = reason.charAt(i);
+            if (c >= 0x20 && c < 0x7f) sb.append(c);
+        }
+        String out = sb.toString().trim();
+        return out.isEmpty() ? "OK" : out;
     }
 
     private WebResourceResponse failDirect(String url, String msg, boolean mainFrame, boolean nav) {
