@@ -256,13 +256,18 @@
   inputs.forEach(function (el) {
     var tag = el.tagName.toLowerCase();
     var type = (el.type || 'text').toLowerCase();
-    if (el.disabled || el.readOnly) return;
-    var h = hintOf(el);
-
+    if (el.disabled) return;
+    // A password box is a stop even when it starts read-only (a common trick against autofill).
     if (type === 'password') {
       if (!el.value) out.blockers.push({ kind: 'password', label: clip(labelText(el), 60) });
       return;
     }
+    if (el.readOnly && act && tag !== 'select') {
+      // Many portals make boxes read-only until they get focus, so a browser won't autofill them.
+      try { el.focus(); el.dispatchEvent(new Event('focus')); } catch (e) {}
+    }
+    if (el.readOnly) return;
+    var h = hintOf(el);
     if (/cc ?number|card ?number|cardnumber|\bcvv|\bcvc|security code|expir|cc exp|cc csc/.test(h) ||
         /^cc-/.test(el.getAttribute('autocomplete') || '')) {
       out.blockers.push({ kind: 'payment', label: clip(labelText(el), 60) });
@@ -416,13 +421,23 @@
 
   // A password box with a "Register" link next to it: guest WiFi often lets you register with just an email.
   var onlyPassword = hard.length > 0 && hard.every(function (b) { return b.kind === 'password'; });
-  if (onlyPassword && !replayClick) {
+  // Never sign up for an account with a big identity provider (a fake hotspot page may look like one).
+  var pageText = norm((body && body.textContent || '').slice(0, 5000) + ' ' + document.title);
+  var idProvider = /google|gmail|yahoo|facebook|instagram|twitter|\bx\.com|microsoft|outlook|live\.com|apple|icloud|amazon|linkedin/
+      .test(norm(document.title + ' ' + location.hostname)) ||
+      /(google|microsoft|apple|yahoo|amazon|facebook) (account|id)\b|apple id/.test(pageText);
+  var wifiWords = /wi ?fi|wireless|hotspot|internet access|free internet|guest (wi ?fi|network|internet|access)|wlan/.test(pageText);
+  if (onlyPassword && !replayClick && !idProvider) {
     var reg = null;
     clickables.forEach(function (el) {
       if (reg || !visible(el) || el.disabled) return;
       var t = norm((el.innerText || el.textContent || '') + ' ' + (el.value || '') + ' ' + (el.getAttribute('aria-label') || ''));
       if (!t || t.length > 60) return;
       if (!REGISTER.test(t) || SOCIAL.test(t) || /already|log ?in|sign ?in|forgot|reset/.test(t) || /\bpay\b|buy|premium|purchase|upgrade/.test(t)) return;
+      // The sign-up button of a form that itself asks for a password would make an account with no password.
+      if (el.form && el.form.querySelector('input[type=password]')) return;
+      // "Create an account" on a page that never mentions WiFi is an ordinary website, not guest sign-up.
+      if (/create (an |a |your |new )?\w* ?account|sign up for/.test(t) && !wifiWords) return;
       if (avoid.indexOf(dkey(descriptor(el))) >= 0) return;
       reg = el;
     });

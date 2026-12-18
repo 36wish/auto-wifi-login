@@ -145,5 +145,25 @@ t('unifi: presses Login once enabled', UNIFI.replace('disabled=""', '').replace(
 t('checkbox named tos with no text at all', `<input type=checkbox name=tos id=q><button id=g>Continue</button>`,
  (r, w) => v(w,'#q').checked && r.clicked.id === 'g');
 t('terms off: unifi checkbox becomes a blocker', UNIFI, (r, w) => r.mustStop && !v(w,'[name=tos]').checked, { acceptTerms: false });
+// 1.13: from a run over public collections of hotspot pages (vendor templates and copies of real portals).
+t('read-only email box that unlocks on focus gets filled', `
+ <form><p>Free WiFi</p><input type=email name=email readonly onfocus="this.removeAttribute('readonly')">
+ <button type=submit id=go>Connect</button></form>`,
+ (r, w) => v(w,'[name=email]').value === 'f@example.com' && r.clicked && r.clicked.id === 'go');
+t('read-only password box still stops (OPNsense style)', `
+ <form><label for=u>Username</label><input id=u required readonly><label for=p>Password</label><input type=password id=p required readonly>
+ <button type=button id=signin>Sign in</button></form>`,
+ (r) => r.mustStop && r.blockers.some(b => b.kind === 'password') && !r.clicked);
+t('Google-style sign-in: never presses Create account', `
+ <h1>Sign in</h1><p>Use your Google Account</p><form><input type=email name=identifier placeholder="Email or phone">
+ <input type=password name=pw placeholder="Enter your password"><button>Next</button></form><a href="#" id=c>Create account</a>`,
+ (r) => r.mustStop && !r.clicked && !r.register);
+t('sign-up form that asks for a password is not submitted without one', `
+ <h2>Free WiFi - Sign Up</h2><form><input type=email name=em placeholder=Email><input type=password name=pw placeholder=Password>
+ <button id=su>Sign up</button></form>`,
+ (r) => r.mustStop && !r.clicked);
+t('"Create an account" on a page with no WiFi words is left alone', `
+ <form><input name=user placeholder=Username><input type=password name=pw><button>Sign in</button></form><a href="#">Create an account</a>`,
+ (r) => r.mustStop && !r.clicked);
 console.log(fail ? fail + ' FAILED' : 'ALL PASSED (1.8)');
 process.exitCode = fail ? 1 : 0;
