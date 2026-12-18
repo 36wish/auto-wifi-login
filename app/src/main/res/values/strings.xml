@@ -152,6 +152,10 @@
     <string name="signing_in_chip">Logging in</string>
     <string name="signing_in_title">Signing in to %1$s for you…</string>
     <string name="row_watch_notif">Watching notification</string>
+    <string name="row_chip">Status bar chip</string>
+    <string name="row_chip_sub">Shows \"Logging in\" in the status bar while signing in. Tap to change.</string>
+    <string name="row_chip_off">Turned off for this app. Tap to allow it.</string>
+    <string name="chip_no_settings">This phone has no setting for status bar chips.</string>
     <string name="row_watch_notif_sub">Android needs it while the app watches. Tap to hide it.</string>
     <string name="ch_result">Signed in</string>
     <string name="ch_needs_you">Login needs you</string>

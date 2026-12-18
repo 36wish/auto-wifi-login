@@ -61,6 +61,30 @@
         <ImageView style="@style/RowChevron" />
     </LinearLayout>
 
+    <LinearLayout
+        android:id="@+id/row_chip"
+        style="@style/Row"
+        android:visibility="gone">
+
+        <ImageView
+            style="@style/RowIcon"
+            android:src="@drawable/ic_bell" />
+
+        <LinearLayout style="@style/RowText">
+
+            <TextView
+                style="@style/RowTitle"
+                android:text="@string/row_chip" />
+
+            <TextView
+                android:id="@+id/row_chip_sub"
+                style="@style/RowSub"
+                android:text="@string/row_chip_sub" />
+        </LinearLayout>
+
+        <ImageView style="@style/RowChevron" />
+    </LinearLayout>
+
     <View style="@style/Divider" android:layout_marginTop="8dp" />
 
     <TextView

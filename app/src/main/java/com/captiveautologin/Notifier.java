@@ -76,7 +76,9 @@ final class Notifier {
                 .setOnlyAlertOnce(true)
                 .setCategory(Notification.CATEGORY_PROGRESS);
         promote(b, c.getString(R.string.signing_in_chip));
-        nm.notify(ID_ACTIVITY, b.build());
+        Notification n = b.build();
+        nm.notify(ID_ACTIVITY, n);
+        checkChipSoon(c, n);
     }
 
     /**
@@ -103,6 +105,53 @@ final class Notifier {
             x.putString("android.shortCriticalText", chip);
             b.addExtras(x);
         } catch (Throwable ignored) { }
+    }
+
+    /** What Android did with the chip request last time, for the activity log and failure reports. */
+    static volatile String chipState = "";
+
+    /** Android 16+: can this app post Live Updates at all (permission and the user's switch)? Null if unknown. */
+    static Boolean canPostChip(Context c) {
+        if (Build.VERSION.SDK_INT < 36) return null;
+        try {
+            NotificationManager nm = c.getSystemService(NotificationManager.class);
+            return (Boolean) NotificationManager.class.getMethod("canPostPromotedNotifications").invoke(nm);
+        } catch (Throwable t) { return null; }
+    }
+
+    /** Opens the system page where the user allows Live Updates for this app. False if the phone has none. */
+    static boolean openChipSettings(Context c) {
+        if (Build.VERSION.SDK_INT < 36) return false;
+        String action = "android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS";
+        try { action = (String) android.provider.Settings.class.getField("ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS").get(null); }
+        catch (Throwable ignored) { }
+        try {
+            c.startActivity(new Intent(action).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, c.getPackageName())
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return true;
+        } catch (Throwable t) { return false; }
+    }
+
+    private static void checkChipSoon(final Context c, final Notification n) {
+        if (Build.VERSION.SDK_INT < 36) return;
+        String promotable = "?";
+        try { promotable = String.valueOf(Notification.class.getMethod("hasPromotableCharacteristics").invoke(n)); }
+        catch (Throwable ignored) { }
+        final String p = promotable;
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
+            @Override public void run() {
+                String promoted = "?";
+                try {
+                    int flag = Notification.class.getField("FLAG_PROMOTED_ONGOING").getInt(null);
+                    NotificationManager nm = c.getSystemService(NotificationManager.class);
+                    for (android.service.notification.StatusBarNotification sbn : nm.getActiveNotifications()) {
+                        if (sbn.getId() == ID_ACTIVITY) promoted = String.valueOf((sbn.getNotification().flags & flag) != 0);
+                    }
+                } catch (Throwable ignored) { }
+                chipState = "promotable=" + p + ", allowed=" + canPostChip(c) + ", promoted=" + promoted;
+                new Store(c).log("Status bar chip: " + chipState);
+            }
+        }, 1500);
     }
 
     static void cancelSigningIn(Context c) {

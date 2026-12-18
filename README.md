@@ -104,7 +104,7 @@ the last one. One-time setup in the repo's *Settings > Secrets and variables > A
 - `SIGNING_KEYSTORE_BASE64`: the keystore as base64 (`base64 -w0 signing.keystore`)
 - `SIGNING_KEYSTORE_PASSWORD`: the keystore password
 
-**Solver tests** (runs `solver.js` against 34 sample portal pages in jsdom):
+**Solver tests** (runs `solver.js` against 37 sample portal pages in jsdom):
 
 ```
 cd tools/test-solver && npm install && npm test
@@ -132,7 +132,7 @@ inflation errors and shows light and dark mode without a phone.
 - Login pages change; if a remembered recipe stops working, the app falls back to its normal
   guessing, and "Forget all networks" clears memory.
 - The app always agrees to each network's terms for you; this can't be turned off.
-- Android requires a notification while the app watches in the background. It sits in a minimised, silent channel, and you can turn that channel off from Settings > Watching notification without stopping the app. A separate "Signing in" channel shows only while a login page is being worked on. On Android 16 and newer it also asks to appear as a Live Update, a small "Logging in" chip in the status bar; you can turn that off in the app's notification settings.
+- Android requires a notification while the app watches in the background. It sits in a minimised, silent channel, and you can turn that channel off from Settings > Watching notification without stopping the app. A separate "Signing in" channel shows only while a login page is being worked on. On Android 16 and newer it also asks to appear as a Live Update, a small "Logging in" chip in the status bar; Settings > Status bar chip opens the system switch for it, and the activity log records whether Android showed it.
 
 ## Credits
 

@@ -35,7 +35,7 @@
     }, true);
     document.addEventListener('click', function (e) {
       var el = e.target && e.target.closest ?
-        e.target.closest('button,input[type=submit],input[type=button],input[type=image],a,[role=button],[onclick]') : null;
+        e.target.closest('button,input[type=submit],input[type=button],input[type=image],a,[role=button],[onclick],[data-ember-action],[ng-click],[data-ng-click],[jsaction]') : null;
       if (el) w.__cpaRec.push({ type: 'click', d: desc(el) });
     }, true);
     document.addEventListener('submit', function (e) {

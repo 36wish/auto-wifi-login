@@ -493,6 +493,14 @@ public final class MainActivity extends Activity {
         Ui.click(findViewById(R.id.row_watch_notif), new Runnable() {
             @Override public void run() { openWatchChannelSettings(); }
         });
+        if (Build.VERSION.SDK_INT >= 36) {
+            findViewById(R.id.row_chip).setVisibility(View.VISIBLE);
+            Ui.click(findViewById(R.id.row_chip), new Runnable() {
+                @Override public void run() {
+                    if (!Notifier.openChipSettings(MainActivity.this)) toast(R.string.chip_no_settings);
+                }
+            });
+        }
         Ui.click(findViewById(R.id.row_notify), new Runnable() {
             @Override public void run() { store.setNotifySuccess(!store.notifySuccess()); refreshSettings(); }
         });
@@ -525,6 +533,11 @@ public final class MainActivity extends Activity {
 
     private void refreshSettings() {
         swNotify.setChecked(store.notifySuccess());
+        if (Build.VERSION.SDK_INT >= 36) {
+            Boolean chip = Notifier.canPostChip(this);
+            ((TextView) findViewById(R.id.row_chip_sub)).setText(
+                    Boolean.FALSE.equals(chip) ? R.string.row_chip_off : R.string.row_chip_sub);
+        }
         ((TextView) findViewById(R.id.sub_battery)).setText(
                 batteryUnrestricted() ? R.string.row_battery_ok : R.string.row_battery_no);
         ((TextView) findViewById(R.id.sub_location)).setText(

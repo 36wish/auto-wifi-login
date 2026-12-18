@@ -61,6 +61,7 @@ public final class FailureLog {
                     report.put("reason", reason);
                     report.put("appVersion", versionName(app));
                     report.put("android", android.os.Build.VERSION.SDK_INT);
+                    if (!Notifier.chipState.isEmpty()) report.put("statusChip", Notifier.chipState);
                     report.put("rounds", rounds);
                     JSONArray pageList = new JSONArray();
                     for (int i = 0; i < pages.size(); i++) {

@@ -361,8 +361,22 @@
   var REGISTER = /register|registration|sign ?up|create (an |your )?account|new user|guest (access|login|registration)|registrieren|registrarse|registrate|inscri|iscriviti|cadastr|注册|登録|가입|регистрац/;
   var SOCIAL = /facebook|google|apple|twitter|linkedin|instagram|wechat|weixin|line|kakao|microsoft/;
   var passwordOnPage = all('input[type=password]').some(visible);
-  var clickables = all('button,input[type=submit],input[type=button],input[type=image],a[href],a[onclick],' +
-                       '[role=button],[onclick],div[class*=btn],span[class*=btn],div[class*=button],span[class*=button]');
+  // Any <a>: one with no href only exists for a script to catch the tap (Ember, Angular, jQuery...).
+  var clickables = all('button,input[type=submit],input[type=button],input[type=image],a,' +
+                       '[role=button],[onclick],[data-ember-action],[ng-click],[data-ng-click],[x-on\\:click],[jsaction],' +
+                       'div[class*=btn],span[class*=btn],div[class*=button],span[class*=button]');
+  // Frameworks like React add no attribute at all. Catch a short "Get online" style element that
+  // looks pressable (pointer cursor or keyboard focusable) and isn't inside one we already have.
+  all('div,span,p,li,h1,h2,h3,h4,h5,img,label,section').forEach(function (el) {
+    if (clickables.some(function (c) { return c === el || c.contains(el) || el.contains(c); })) return;
+    var t = norm((el.innerText || el.textContent || '') + ' ' + (el.alt || '') + ' ' + (el.getAttribute('aria-label') || ''));
+    if (!t || t.length > 40 || !STRONG.test(t)) return;
+    var cs = null;
+    try { cs = el.ownerDocument.defaultView.getComputedStyle(el); } catch (e) { }
+    var pointer = cs && cs.cursor === 'pointer';
+    var focusable = el.hasAttribute('tabindex') && el.getAttribute('tabindex') !== '-1';
+    if (pointer || focusable) clickables.push(el);
+  });
   var seen = [];
   var scored = [];
   clickables.forEach(function (el) {
@@ -379,6 +393,7 @@
     if (t.length > 120) return; // a big container, not a button
     var href = tag === 'a' ? (el.getAttribute('href') || '') : '';
     if (/^(mailto|tel|sms|intent|market):/i.test(href)) return;
+    if (tag === 'a' && !href && !t && !el.getAttribute('onclick') && !el.hasAttribute('data-ember-action')) return; // a bare anchor
 
     var s = 0;
     var strong = STRONG.test(t), medium = MEDIUM.test(t);

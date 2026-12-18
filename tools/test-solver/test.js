@@ -165,5 +165,12 @@ t('sign-up form that asks for a password is not submitted without one', `
 t('"Create an account" on a page with no WiFi words is left alone', `
  <form><input name=user placeholder=Username><input type=password name=pw><button>Sign in</button></form><a href="#">Create an account</a>`,
  (r) => r.mustStop && !r.clicked);
+// 1.15: Tomizone (Auckland Libraries). "Get Online" is an <a> with no href that Ember catches.
+const TOMI = `<div class="logo"></div><div id="wrapper"><a id="get-online" data-ember-action="1"><h1>Get Online</h1></a></div>
+ <h2>1GB FREE PER DAY</h2><div><a id="ember503" class="ember-view" href="/terms">Terms of Use</a></div><a name="top"></a>`;
+t('tomizone: presses the Get Online link that has no href', TOMI, (r) => r.clicked && r.clicked.id === 'get-online');
+t('react-style div with a pointer cursor is pressed', `<style>.cta{cursor:pointer}</style><p>Free WiFi</p><div class="cta" id=c>Connect</div>`,
+ (r) => r.clicked && r.clicked.id === 'c');
+t('plain heading saying Free WiFi is not pressed', `<h1>Free WiFi</h1><p>Welcome</p>`, (r) => !r.clicked);
 console.log(fail ? fail + ' FAILED' : 'ALL PASSED (1.8)');
 process.exitCode = fail ? 1 : 0;
