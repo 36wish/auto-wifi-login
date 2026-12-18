@@ -200,8 +200,9 @@ public final class ChipLabActivity extends Activity {
 
         section(getString(R.string.lab_h_checklist));
         LinearLayout check = card(content);
-        TextView list = body(check, getString(R.string.lab_checklist));
+        TextView list = body(check, getString(R.string.lab_checklist, getPackageName()));
         list.setTextColor(getColor(R.color.md_on_surface));
+        list.setTextIsSelectable(true);
 
         Button off = button(content, getString(R.string.lab_debug_off), R.style.Btn_Text);
         ((LinearLayout.LayoutParams) off.getLayoutParams()).topMargin = Ui.dp(this, 24);

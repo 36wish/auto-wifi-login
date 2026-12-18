@@ -175,17 +175,31 @@ final class Notifier {
         } catch (Throwable t) { return null; }
     }
 
-    /** Opens the system page where the user allows Live Updates for this app. False if the phone has none. */
+    /**
+     * Opens the system page where the user allows Live Updates for this app. Phones differ: Android 16
+     * has a per-app page, and Samsung shows a list of the apps it approved instead. False if none opens.
+     */
     static boolean openChipSettings(Context c) {
         if (Build.VERSION.SDK_INT < 36) return false;
-        String action = "android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS";
-        try { action = (String) android.provider.Settings.class.getField("ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS").get(null); }
-        catch (Throwable ignored) { }
-        try {
-            c.startActivity(new Intent(action).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, c.getPackageName())
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            return true;
-        } catch (Throwable t) { return false; }
+        java.util.LinkedHashSet<String> actions = new java.util.LinkedHashSet<String>();
+        for (String field : new String[]{"ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS", "ACTION_MANAGE_APP_PROMOTED_NOTIFICATIONS"}) {
+            try { actions.add((String) android.provider.Settings.class.getField(field).get(null)); }
+            catch (Throwable ignored) { }
+        }
+        actions.add("android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS");
+        actions.add("android.settings.MANAGE_APP_PROMOTED_NOTIFICATIONS");
+        for (String action : actions) {
+            Intent i = new Intent(action)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, c.getPackageName())
+                    .setData(android.net.Uri.fromParts("package", c.getPackageName(), null))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (c.getPackageManager().resolveActivity(i, 0) == null) {
+                i.setData(null);
+                if (c.getPackageManager().resolveActivity(i, 0) == null) continue;
+            }
+            try { c.startActivity(i); return true; } catch (Throwable ignored) { }
+        }
+        return false;
     }
 
     private static void checkChipSoon(final Context c, final Notification n) {

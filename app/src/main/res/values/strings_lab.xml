@@ -15,6 +15,11 @@
     <string name="lab_check_live_updates">Live Updates allowed for this app</string>
     <string name="lab_check_permission">Promoted notifications permission</string>
     <string name="lab_check_battery">Battery unrestricted</string>
+    <string name="lab_check_appop">Live Updates app op</string>
+    <string name="lab_check_target">App targets API</string>
+    <string name="lab_check_samsung_settings">One UI settings found</string>
+    <string name="lab_none_found">none found</string>
+    <string name="lab_settings_refused">Android wouldn\'t list them (%1$s)</string>
     <string name="lab_needs_16">needs Android 16</string>
     <string name="lab_yes">yes</string>
     <string name="lab_no">no</string>
@@ -126,6 +131,6 @@
     <string name="lab_error">Error: %1$s</string>
 
     <string name="lab_h_checklist">Galaxy phone settings (One UI 8.5 and 9)</string>
-    <string name="lab_checklist">1. Live notifications for this app: on. The first link above opens it (Settings, Notifications, App notifications, WiFi Autologin). Android calls it Live updates. A One UI update can turn it off again.\n\n2. Developer options, Live notifications for all apps: on. Without it One UI shows Live Updates only from apps Samsung has approved. To show Developer options, open Settings, About phone, Software information and tap Build number 7 times.\n\n3. Lock screen and AOD, Now bar: on, with Media player on for the Now playing tests. The Now bar needs a screen lock.\n\n4. Notifications, Lock screen notifications: on.\n\n5. Apps, WiFi Autologin, Battery: Unrestricted.\n\n6. Notifications, Status bar, Show notification icons: All, so the LOG IN icon has room.\n\n7. Look with the phone unlocked and the app closed.</string>
+    <string name="lab_checklist">Samsung\'s Live notifications list (Settings, Notifications) only shows apps Samsung has approved, so WiFi Autologin can\'t be switched on there. Other apps get through one of these ways:\n\n1. Developer options, Live notifications for all apps: on. Then run tests A to D again. To show Developer options, open Settings, About phone, Software information and tap Build number 7 times.\n\n2. From a computer with adb: adb shell appops set %1$s POST_PROMOTED_NOTIFICATIONS allow. \"Live Updates app op\" above should then say allowed.\n\n3. An app that targets API 36. The SDK 36 test build installs beside this app and starts in debug mode; run the same tests there.\n\nAlso check: Lock screen and AOD, Now bar on (with Media player for tests E to G; it needs a screen lock); Lock screen notifications on; Battery Unrestricted; Notifications, Status bar, Show notification icons: All. Look with the phone unlocked and the app closed.</string>
     <string name="lab_debug_off">Turn off debug mode</string>
 </resources>

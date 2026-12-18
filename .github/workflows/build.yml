@@ -45,9 +45,20 @@ jobs:
           OUT_DIR: ${{ runner.temp }}/out
         run: |
           export VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
-          export VERSION_NAME="1.17.${GITHUB_RUN_NUMBER}"
+          export VERSION_NAME="1.18.${GITHUB_RUN_NUMBER}"
           bash tools/build-apk.sh
           mv "$OUT_DIR/WiFiAutologin.apk" "WiFiAutologin-$VERSION_NAME.apk"
+
+      - name: Build the SDK 36 test build (installs beside the app, for the Chip lab)
+        env:
+          KEYSTORE: ${{ runner.temp }}/signing.keystore
+          KS_PASS: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          OUT_DIR: ${{ runner.temp }}/out36
+        run: |
+          export VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
+          export VERSION_NAME="1.18.${GITHUB_RUN_NUMBER}-sdk36"
+          TARGET_SDK=36 APP_ID=com.captiveautologin.sdk36 APP_LABEL="WiFi Autologin SDK 36 test" bash tools/build-apk.sh
+          mv "$OUT_DIR/WiFiAutologin.apk" "WiFiAutologin-SDK36-test-$VERSION_NAME.apk"
 
       - name: Test the network client
         env:
@@ -61,5 +72,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: WiFiAutologin-apk
-          path: WiFiAutologin-*.apk
+          path: WiFiAutologin-1*.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WiFiAutologin-SDK36-test-apk
+          path: WiFiAutologin-SDK36-test-*.apk
           if-no-files-found: error

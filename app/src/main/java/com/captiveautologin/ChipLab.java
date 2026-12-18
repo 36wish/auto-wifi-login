@@ -42,6 +42,8 @@ import java.util.Locale;
 final class ChipLab {
     private ChipLab() { }
 
+    /** The real app's package. Test builds installed beside it use another one. */
+    static final String BASE_PACKAGE = "com.captiveautologin";
     static final String CH_PREFIX = "chiplab_imp";
     static final String GROUP_TEST = "chiplab";
     static final String EXTRA_PROMOTED = "android.requestPromotedOngoing";
@@ -456,6 +458,7 @@ final class ChipLab {
         String oneUi = oneUiVersion();
         if (!oneUi.isEmpty()) sb.append(" · One UI ").append(oneUi);
         sb.append("\nBuild ").append(Build.DISPLAY);
+        if (!BASE_PACKAGE.equals(c.getPackageName())) sb.append("\nTest build ").append(c.getPackageName());
         String version = "";
         try { version = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; }
         catch (PackageManager.NameNotFoundException ignored) { }
@@ -479,9 +482,74 @@ final class ChipLab {
         } else {
             out.add(new String[]{c.getString(R.string.lab_check_live_updates), c.getString(R.string.lab_needs_16)});
         }
+        if (Build.VERSION.SDK_INT >= 29) {
+            out.add(new String[]{c.getString(R.string.lab_check_appop), promotedAppOp(c)});
+        }
+        out.add(new String[]{c.getString(R.string.lab_check_target),
+                String.valueOf(c.getApplicationInfo().targetSdkVersion)});
         PowerManager pm = c.getSystemService(PowerManager.class);
         out.add(new String[]{c.getString(R.string.lab_check_battery),
                 yesNo(c, pm == null || pm.isIgnoringBatteryOptimizations(c.getPackageName()))});
+        if (isSamsung()) {
+            List<String> found = samsungSettings(c);
+            out.add(new String[]{c.getString(R.string.lab_check_samsung_settings),
+                    found.isEmpty() ? c.getString(R.string.lab_none_found) : android.text.TextUtils.join("\n", found)});
+        }
+        return out;
+    }
+
+    /**
+     * The app op behind Live Updates for this app: "allowed", "ignored", "default" ... On Samsung,
+     * "default" seems to mean "only if Samsung approved the app or the developer option is on".
+     * adb shell appops set <package> POST_PROMOTED_NOTIFICATIONS allow changes it.
+     */
+    static String promotedAppOp(Context c) {
+        if (Build.VERSION.SDK_INT < 29) return "?";
+        try {
+            String op = android.app.AppOpsManager.permissionToOp("android.permission.POST_PROMOTED_NOTIFICATIONS");
+            if (op == null) return c.getString(R.string.lab_none);
+            android.app.AppOpsManager ops = c.getSystemService(android.app.AppOpsManager.class);
+            int mode = ops.unsafeCheckOpNoThrow(op, android.os.Process.myUid(), c.getPackageName());
+            switch (mode) {
+                case android.app.AppOpsManager.MODE_ALLOWED: return "allowed (" + op + ")";
+                case android.app.AppOpsManager.MODE_IGNORED: return "ignored (" + op + ")";
+                case android.app.AppOpsManager.MODE_ERRORED: return "errored (" + op + ")";
+                case android.app.AppOpsManager.MODE_DEFAULT: return "default (" + op + ")";
+                case android.app.AppOpsManager.MODE_FOREGROUND: return "foreground (" + op + ")";
+                default: return mode + " (" + op + ")";
+            }
+        } catch (Throwable t) {
+            return "? " + t.getClass().getSimpleName();
+        }
+    }
+
+    private static final java.util.regex.Pattern SAMSUNG_KEYS = java.util.regex.Pattern.compile(
+            "(?i)((^|_)ron(_|$)|live_?noti|ongoing_?activ|promot|now_?bar|rich_?ongoing|live_?update)");
+
+    /**
+     * System settings whose names look like they belong to One UI's live notifications, such as the
+     * developer option "Live notifications for all apps". Android may refuse to list them; then it says so.
+     */
+    static List<String> samsungSettings(Context c) {
+        List<String> out = new ArrayList<String>();
+        android.net.Uri[] uris = {android.provider.Settings.Global.CONTENT_URI,
+                android.provider.Settings.Secure.CONTENT_URI, android.provider.Settings.System.CONTENT_URI};
+        String[] tables = {"global", "secure", "system"};
+        for (int i = 0; i < uris.length && out.size() < 30; i++) {
+            android.database.Cursor cur = null;
+            try {
+                cur = c.getContentResolver().query(uris[i], new String[]{"name", "value"}, null, null, null);
+                if (cur == null) continue;
+                while (cur.moveToNext() && out.size() < 30) {
+                    String name = cur.getString(0);
+                    if (name != null && SAMSUNG_KEYS.matcher(name).find()) out.add(tables[i] + " " + name + "=" + cur.getString(1));
+                }
+            } catch (Throwable t) {
+                out.add(tables[i] + ": " + c.getString(R.string.lab_settings_refused, t.getClass().getSimpleName()));
+            } finally {
+                if (cur != null) cur.close();
+            }
+        }
         return out;
     }
 

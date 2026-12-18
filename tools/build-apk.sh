@@ -3,19 +3,25 @@
 #   sudo apt install aapt dalvik-exchange zipalign apksigner openjdk-17-jdk
 # The API 34 framework jar comes from Robolectric's "android-all" on Maven Central.
 # Usage: tools/build-apk.sh   ->  build/WiFiAutologin.apk
+# A test build that installs beside the app (for the Chip lab):
+#   TARGET_SDK=36 APP_ID=com.captiveautologin.sdk36 APP_LABEL="WiFi Autologin SDK 36 test" tools/build-apk.sh
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$ROOT/app/src/main"
 OUT="${OUT_DIR:-/tmp/cpa-build}"
 PKG=com.captiveautologin
-VERSION_CODE=${VERSION_CODE:-18}
-VERSION_NAME=${VERSION_NAME:-1.17}
+VERSION_CODE=${VERSION_CODE:-19}
+VERSION_NAME=${VERSION_NAME:-1.18}
 CACHE="${CACHE_DIR:-$HOME/.cache/cpa}"
 JAR_URL=https://repo.maven.apache.org/maven2/org/robolectric/android-all/14-robolectric-10818077/android-all-14-robolectric-10818077.jar
 ANDROID_JAR="$CACHE/android-all-34.jar"
 # The signing key is kept OUT of the repo. Point KEYSTORE at it (default: a folder next to the repo).
 KEYSTORE="${KEYSTORE:-$ROOT/../wifi-autologin-signing/signing.keystore}"
 KS_PASS="${KS_PASS:-android}"
+# Only the manifest says which API level the app targets; the code still compiles against API 34.
+TARGET_SDK="${TARGET_SDK:-34}"
+APP_ID="${APP_ID:-$PKG}"
+APP_LABEL="${APP_LABEL:-}"
 
 mkdir -p "$CACHE"
 [ -f "$ANDROID_JAR" ] || curl -fSL -o "$ANDROID_JAR" "$JAR_URL"
@@ -24,9 +30,18 @@ rm -rf "$OUT"; mkdir -p "$OUT/gen" "$OUT/classes"
 # AGP projects keep the package out of the manifest; aapt needs it.
 sed "s|<manifest |<manifest package=\"$PKG\" android:versionCode=\"$VERSION_CODE\" android:versionName=\"$VERSION_NAME\" |" \
     "$SRC/AndroidManifest.xml" > "$OUT/AndroidManifest.xml"
+RENAME=()
+if [ "$APP_ID" != "$PKG" ]; then
+  # Another package name, so it installs beside the app. Code and R stay in com.captiveautologin.
+  RENAME=(--rename-manifest-package "$APP_ID")
+  if [ -n "$APP_LABEL" ]; then
+    sed -i "0,/android:label=\"@string\/app_name\"/s//android:label=\"$APP_LABEL\"/" "$OUT/AndroidManifest.xml"
+  fi
+fi
 
 aapt package -f -m -J "$OUT/gen" -M "$OUT/AndroidManifest.xml" -S "$SRC/res" -A "$SRC/assets" \
-    -I "$ANDROID_JAR" --min-sdk-version 26 --target-sdk-version 34 -F "$OUT/app.unaligned.apk"
+    -I "$ANDROID_JAR" --min-sdk-version 26 --target-sdk-version "$TARGET_SDK" ${RENAME[@]+"${RENAME[@]}"} \
+    -F "$OUT/app.unaligned.apk"
 
 find "$SRC/java" "$OUT/gen" -name '*.java' > "$OUT/sources.txt"
 javac -nowarn -Xlint:-options --release 8 -encoding UTF-8 -classpath "$ANDROID_JAR" \

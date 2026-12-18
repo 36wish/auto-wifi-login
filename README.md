@@ -75,6 +75,8 @@ You run one, look at the status bar from the home screen, and mark what you saw;
 did with each (promotable, promoted, foreground service, grouping, channel importance) and copies everything as a
 text report. The recipe that works can be made the one the real "Logging in" notification uses.
 `docs/status-bar-chip.md` lists the Galaxy settings involved and what is known about One UI 8.5 and 9.
+Each GitHub build also makes **WiFi Autologin SDK 36 test** (`com.captiveautologin.sdk36`): the same app targeting
+API 36, which installs beside the real one and opens in debug mode, to check whether the target API matters.
 
 ## Install the ready-made APK
 

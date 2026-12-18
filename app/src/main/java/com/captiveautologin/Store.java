@@ -25,9 +25,11 @@ public final class Store {
     };
 
     private final SharedPreferences p;
+    private final boolean testBuild;
 
     public Store(Context c) {
         p = c.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        testBuild = !ChipLab.BASE_PACKAGE.equals(c.getPackageName());
     }
 
     // ---- settings ----
@@ -286,7 +288,7 @@ public final class Store {
 
     // ---- debug mode and the status bar chip lab ----
     /** Turned on by tapping Version seven times in Settings. Shows the Chip lab. */
-    public boolean debugMode() { return p.getBoolean("debugMode", false); }
+    public boolean debugMode() { return p.getBoolean("debugMode", testBuild); }
     public void setDebugMode(boolean v) { p.edit().putBoolean("debugMode", v).apply(); }
 
     /** The recipe the real "Logging in" notification uses, or null for the app's default. */

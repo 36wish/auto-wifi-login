@@ -38,14 +38,40 @@ To hide the lab again, use **Turn off debug mode** at the bottom of the lab.
 The custom test lets you change one thing at a time: style, what the chip shows, channel importance,
 category, whether it is the foreground service's notification, Samsung extras, ticking, and the media options.
 
+## First results on a Galaxy S25 (One UI 9)
+
+Only test I, the ongoing call, showed a chip. The Live Updates (A to D) and "now playing" (E to G) did not.
+Samsung's **Live notifications** list (Settings > Notifications > Live notifications) shows Audio broadcast,
+Bixby, Clock, Emergency sharing, Google Finance and so on, but not WiFi Autologin. That list is Samsung's
+allowlist: only apps Samsung approved appear there, and there is no way to add one. An app outside it
+needs one of these ways through, which the lab now helps to tell apart:
+
+1. **Developer options > Live notifications for all apps.** Reported by several apps as what makes
+   non-approved apps' Live Updates show on One UI 8.5 and 9. With it on, Android sets `PROMOTED_ONGOING`
+   on the notification ([vlr-gg issue #418](https://github.com/static-var/vlr-gg/issues/418)).
+2. **The app op, set over adb.** On Samsung, `canPostPromotedNotifications()` stays false for apps outside the
+   allowlist even though the app holds the permission; one report shows the app op as `default` with recent
+   rejections ([chimer issue #29](https://github.com/kimptoc/chimer/issues/29)). Forcing it:
+   `adb shell appops set com.captiveautologin POST_PROMOTED_NOTIFICATIONS allow`
+   (undo with `... default`). Not yet confirmed to work on One UI. The lab shows the op as
+   "Live Updates app op".
+3. **Target API 36.** One project says promotion is ignored for apps targeting less than 36
+   ([GymApp PR #22](https://github.com/baschek/GymApp/pull/22)); others ship Live Updates targeting 35.
+   WiFi Autologin targets 34. CI now also builds **WiFi Autologin SDK 36 test**
+   (`com.captiveautologin.sdk36`, artifact `WiFiAutologin-SDK36-test-apk`): the same app targeting 36,
+   which installs beside the real one and opens in debug mode. If tests A to D work there and not in the
+   real app, the app needs to target 36.
+
+The lab's "This phone" card also lists One UI settings whose names look related (for example the developer
+option's own setting), if Android lets the app read them, so the report shows whether the option is on.
+
 ## Phone settings (One UI 8.5 and 9)
 
 Menu names move between One UI versions; use the search in Settings if a path doesn't match.
 
-1. **Live notifications for this app: on.** Settings > Notifications > App notifications > WiFi Autologin >
-   Live notifications (Android calls it *Live updates*). The app opens it from Settings > Status bar chip,
-   or from the lab's "Live notifications for this app". The lab shows its state as
-   "Live Updates allowed for this app". A One UI update can switch it off again.
+1. **Live notifications for this app.** On a Pixel this is a per-app *Live updates* switch. On Samsung,
+   Settings > Notifications > Live notifications lists only apps Samsung approved (see above), so for
+   WiFi Autologin use 2 below instead. The lab shows the result as "Live Updates allowed for this app".
 2. **Developer options > Live notifications for all apps: on.** One UI only shows Live Updates from apps
    on Samsung's allowlist unless this is on. To show Developer options: Settings > About phone >
    Software information, tap **Build number** seven times.
@@ -64,6 +90,8 @@ adb shell getprop ro.build.version.oneui          # 90000 = One UI 9.0, 80500 = 
 adb shell dumpsys notification --noredact | grep -A30 "pkg=com.captiveautologin"
                                                   # flags=...PROMOTED_ONGOING means Android promoted it
 adb shell appops get com.captiveautologin POST_PROMOTED_NOTIFICATIONS
+adb shell appops set com.captiveautologin POST_PROMOTED_NOTIFICATIONS allow   # force it on (undo: default)
+adb shell settings list global | grep -iE "ron|live|promot|nowbar"            # find the developer option's setting
 adb logcat | grep -iE "promot|ongoing|nowbar"     # SystemUI's reasons, e.g. "OA data is empty"
 ```
 
@@ -103,4 +131,5 @@ adb logcat | grep -iE "promot|ongoing|nowbar"     # SystemUI's reasons, e.g. "OA
 - **E or F (now playing)**: works without the developer option on the S25 report above, but while it shows, the Now bar
   and the media controls show "Logging in" instead of whatever you are listening to. Silent audio with audio focus (G)
   also makes other music quieter, so leave focus off.
-- **I (call)**: shows a call chip for something that isn't a call. Fine for a test, not for everyday use.
+- **I (call)**: the only one that worked on the S25 so far. It shows a call chip for something that isn't a call,
+  so it is a stopgap rather than the answer.
