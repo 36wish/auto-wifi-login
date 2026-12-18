@@ -8,3 +8,6 @@ tools/test-solver/node_modules/
 WiFiAutologin-source.zip
 *.keystore
 *.jks
+signing.*.txt
+captive-portal-pages/
+esp32-portal/.pio/

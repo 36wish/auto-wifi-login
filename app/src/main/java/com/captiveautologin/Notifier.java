@@ -13,7 +13,8 @@ import android.os.Bundle;
 final class Notifier {
     static final String CH_WATCH = "watch_quiet";
     static final String CH_WATCH_OLD = "watch";
-    static final String CH_ACTIVITY = "signing_in";
+    static final String CH_ACTIVITY_OLD = "signing_in";
+    static final String CH_ACTIVITY = "signing_in_v2";
     static final String CH_RESULT = "result";
     static final String CH_NEEDS_YOU = "needs_you";
     static final int ID_WATCH = 1;
@@ -33,8 +34,14 @@ final class Notifier {
         watch.setSound(null, null);
         watch.enableVibration(false);
         nm.createNotificationChannel(watch);
-        NotificationChannel act = new NotificationChannel(CH_ACTIVITY, c.getString(R.string.ch_activity), NotificationManager.IMPORTANCE_LOW);
+        // DEFAULT, not LOW: a LOW channel is "silent", and silent notifications never get a
+        // status bar icon or Live Update chip. Sound and vibration are off, so it stays quiet.
+        // Channel importance can't be raised after creation, hence the new id.
+        nm.deleteNotificationChannel(CH_ACTIVITY_OLD);
+        NotificationChannel act = new NotificationChannel(CH_ACTIVITY, c.getString(R.string.ch_activity), NotificationManager.IMPORTANCE_DEFAULT);
         act.setShowBadge(false);
+        act.setSound(null, null);
+        act.enableVibration(false);
         nm.createNotificationChannel(act);
         nm.createNotificationChannel(new NotificationChannel(CH_RESULT, c.getString(R.string.ch_result), NotificationManager.IMPORTANCE_LOW));
         nm.createNotificationChannel(new NotificationChannel(CH_NEEDS_YOU, c.getString(R.string.ch_needs_you), NotificationManager.IMPORTANCE_HIGH));
@@ -74,7 +81,10 @@ final class Notifier {
                 .setOngoing(true)
                 .setShowWhen(false)
                 .setOnlyAlertOnce(true)
-                .setCategory(Notification.CATEGORY_PROGRESS);
+                .setCategory(Notification.CATEGORY_PROGRESS)
+                // Its own group: otherwise Android bundles it with the watcher notification
+                // under an automatic group summary, and a grouped notification gets no chip.
+                .setGroup("signing_in");
         promote(b, c.getString(R.string.signing_in_chip));
         Notification n = b.build();
         nm.notify(ID_ACTIVITY, n);
