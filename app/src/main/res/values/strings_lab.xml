@@ -114,7 +114,7 @@
     <string name="lab_started_home">Look at the status bar, then come back here</string>
 
     <string name="lab_h_in_use">Logging in chip</string>
-    <string name="lab_in_use_default">Uses the app\'s default: a Live Update like test A.</string>
+    <string name="lab_in_use_default">Uses the app\'s default: a Live Update like test K.</string>
     <string name="lab_in_use">Uses %1$s\n%2$s</string>
     <string name="lab_try_in_use">Try it</string>
     <string name="lab_reset">Back to default</string>

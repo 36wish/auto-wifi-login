@@ -167,3 +167,10 @@ adb logcat | grep -iE "promot|ongoing|nowbar"     # SystemUI's reasons, e.g. "OA
   also makes other music quieter, so leave focus off.
 - **I (call)**: the only one that worked on the S25 so far. It shows a call chip for something that isn't a call,
   so it is a stopgap rather than the answer.
+
+## Outcome (1.20)
+
+After a reboot of the S25 (One UI 9.0), test K showed the chip. Until then One UI made room for the chip
+but drew it empty, for every test. The Logging in notification now uses K by default: a Live Update with
+the app's own icon, without the Samsung extra. The developer option "Live notifications for all apps"
+was on during the working test.

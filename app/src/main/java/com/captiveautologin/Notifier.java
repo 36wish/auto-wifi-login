@@ -81,9 +81,9 @@ final class Notifier {
         PendingIntent open = PendingIntent.getActivity(c, 2, new Intent(c, MainActivity.class),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder b = new Notification.Builder(c, CH_ACTIVITY)
-                // The words themselves as the status bar icon: shows on every phone, with or
-                // without Live Update chips (Samsung hides those for most apps).
-                .setSmallIcon(textIcon(c, c.getString(R.string.signing_in_icon)))
+                // The app's own icon (Chip lab test K). One UI 9 drew no chip at all for the
+                // LOG IN text icon, which is a bitmap; with this resource icon the chip shows.
+                .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(c.getString(R.string.signing_in_title, name))
                 .setProgress(0, 0, true)
                 .setContentIntent(open)

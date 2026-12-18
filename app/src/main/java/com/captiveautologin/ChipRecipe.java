@@ -189,7 +189,7 @@ final class ChipRecipe {
 
         ChipRecipe a = new ChipRecipe();
         a.id = "A";
-        a.label = "Live Update, as the app does now";
+        a.label = "Live Update with the LOG IN text icon (1.14 to 1.19)";
         out.add(a);
 
         ChipRecipe b = a.copy();
@@ -264,7 +264,7 @@ final class ChipRecipe {
         // They all use the LOG IN text drawn as a bitmap for the small icon; these use the app's icon.
         ChipRecipe k = a.copy();
         k.id = "K";
-        k.label = "Live Update with the app icon";
+        k.label = "Live Update with the app icon (the app's default)";
         k.textIcon = false;
         out.add(k);
 

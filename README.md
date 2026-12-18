@@ -146,7 +146,7 @@ inflation errors and shows light and dark mode without a phone.
 - Login pages change; if a remembered recipe stops working, the app falls back to its normal
   guessing, and "Forget all networks" clears memory.
 - The app always agrees to each network's terms for you; this can't be turned off.
-- Android requires a notification while the app watches in the background. It sits in a minimised, silent channel, and you can turn that channel off from Settings > Watching notification without stopping the app. A separate "Signing in" channel shows only while a login page is being worked on. On Android 16 and newer it also asks to appear as a Live Update, a small "Logging in" chip in the status bar; Settings > Status bar chip opens the system switch for it, and the activity log records whether Android showed it. Samsung phones need more for the chip: see `docs/status-bar-chip.md` and the Chip lab in debug mode.
+- Android requires a notification while the app watches in the background. It sits in a minimised, silent channel, and you can turn that channel off from Settings > Watching notification without stopping the app. A separate "Signing in" channel shows only while a login page is being worked on. On Android 16 and newer it also asks to appear as a Live Update, a small "Logging in" chip in the status bar; Settings > Status bar chip opens the system switch for it, and the activity log records whether Android showed it. On a Galaxy S25 with One UI 9 the chip showed once the notification used the app's own icon (and after a reboot); see `docs/status-bar-chip.md` and the Chip lab in debug mode.
 
 ## Credits
 
