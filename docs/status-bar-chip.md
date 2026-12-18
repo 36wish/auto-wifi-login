@@ -11,7 +11,7 @@ it usually isn't: One UI adds its own rules on top of Android's. This page colle
 2. A **Debug** section appears with **Status bar chip lab**. Open it.
 3. Tap a quick test (A to J). The app goes to the home screen and posts the test 3 seconds later.
    Look at the status bar, then come back: the lab asks what you saw.
-4. **Run all 10** posts every quick test in turn, 12 seconds each, with "Test A", "Test B" ... as the chip text,
+4. **Run all** posts every quick test in turn, 12 seconds each, with "Test A", "Test B" ... as the chip text,
    so you can tell them apart. Tap each result afterwards to mark what it showed.
 5. When one shows a chip, press **Use … for the Logging in chip**. The real notification then uses that recipe.
    **Back to default** undoes it.
@@ -34,6 +34,10 @@ To hide the lab again, use **Turn off debug mode** at the bottom of the lab.
 | H | Samsung's One UI 7 `ongoingActivityNoti` extras (`style=1`) | Old private API; reported to work only for apps Samsung approved |
 | I | An ongoing call (`CallStyle`) from a foreground service | The green call chip; for comparison only |
 | J | Plain notification, nothing promoted | Control: what the "LOG IN" text icon looks like |
+| K | A with the app's icon instead of the LOG IN text | A to D drew no chip on an S25; their icon is a bitmap |
+| L | K plus the Samsung automation extra | |
+| M | L with a countdown timer | |
+| N | L plus Samsung's chip text and icon extras, without `style` | Samsung may build its chip from these |
 
 The custom test lets you change one thing at a time: style, what the chip shows, channel importance,
 category, whether it is the foreground service's notification, Samsung extras, ticking, and the media options.
@@ -61,6 +65,36 @@ needs one of these ways through, which the lab now helps to tell apart:
    (`com.captiveautologin.sdk36`, artifact `WiFiAutologin-SDK36-test-apk`): the same app targeting 36,
    which installs beside the real one and opens in debug mode. If tests A to D work there and not in the
    real app, the app needs to target 36.
+
+### Second round (S25, One UI 9.0, build S931BXXSEDZL1)
+
+Neither the developer option nor the adb app op changed anything, and the SDK 36 test build behaved
+exactly like the real app. The reports show why those were never the problem on this phone:
+
+- Tests A to D and H came back `promotable=true, liveUpdatesAllowed=true, promoted=true` in both builds:
+  Android 17 accepted them as Live Updates. The app op read `allowed`, and the target API made no difference.
+- `secure enable_notification_nowbar_test=1` was listed among the One UI settings: very likely the developer
+  option, and it was on.
+- For A to D the status bar showed **nothing**, not even the LOG IN icon that the plain notification (J) shows.
+  So One UI's status bar takes them as live notifications (and removes the normal icon) but then draws no chip.
+- Only the call (I) drew a chip; the media tests (E to G) drew nothing.
+
+So the decision happens inside Samsung's SystemUI, after Android has promoted the notification. Everything
+A to D share and the working reports don't is the small icon: the LOG IN text drawn as a bitmap. Samsung code
+that expects a drawable resource there would have nothing to draw. Tests K to N (1.19) repeat A to C with
+the app's own icon, and N adds Samsung's chip text and icon extras without `style`. If those also fail,
+SystemUI's reason has to come from the phone's log:
+
+```
+adb logcat -c
+# run one test, wait until it has posted, then:
+adb logcat -d | grep -iE "ongoing|promot|nowbar|chip|captiveautologin"
+adb shell dumpsys activity service com.android.systemui | grep -iE "ongoing|allowlist|nowbar" | head -100
+```
+
+Other One UI settings seen on this phone: `system key_now_bar_<package>=1` for three apps (Google, Smart
+suggestions, Naver), which look like per-app Now bar switches. An experiment over adb (undo with
+`settings delete system ...`): `adb shell settings put system key_now_bar_com_captiveautologin 1`.
 
 The lab's "This phone" card also lists One UI settings whose names look related (for example the developer
 option's own setting), if Android lets the app read them, so the report shows whether the option is on.

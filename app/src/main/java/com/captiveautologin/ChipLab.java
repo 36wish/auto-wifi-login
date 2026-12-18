@@ -176,9 +176,10 @@ final class ChipLab {
             x.putBoolean(SAMSUNG + "automation", true);
             x.putString(SAMSUNG + "automationPackage", c.getPackageName());
         }
-        if (r.samsungLegacy) {
-            // One UI 7 "Live notifications". Samsung shows these only for apps on its allowlist.
-            x.putInt(SAMSUNG + "style", 1);
+        if (r.samsungLegacy || r.samsungInfo) {
+            // One UI 7 "Live notifications". With style=1 Samsung shows these only for apps on its
+            // allowlist; without it, the fields may still feed the chip's "ongoing activity" data.
+            if (r.samsungLegacy) x.putInt(SAMSUNG + "style", 1);
             x.putString(SAMSUNG + "primaryInfo", k.title);
             if (k.body != null) x.putString(SAMSUNG + "secondaryInfo", k.body);
             x.putString(SAMSUNG + "chipExpandedText", k.chipText == null ? k.title : k.chipText);

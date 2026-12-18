@@ -64,6 +64,11 @@ public final class ChipLabService extends Service {
         start(c, ChipRecipe.presets(), true, stepSeconds, delayMs);
     }
 
+    /** Runs several tests in turn, like runAll. */
+    static void runSome(Context c, List<ChipRecipe> recipes, int stepSeconds, long delayMs) {
+        start(c, recipes, true, stepSeconds, delayMs);
+    }
+
     private static void start(Context c, List<ChipRecipe> recipes, boolean cycle, int stepSeconds, long delayMs) {
         c.startForegroundService(intent(c, recipes, cycle, stepSeconds, delayMs));
     }

@@ -52,6 +52,8 @@ final class ChipRecipe {
     boolean samsungAutomation = false;
     /** One UI 7 style android.ongoingActivityNoti.* extras (style=1). Reported to work only for allowlisted apps. */
     boolean samsungLegacy = false;
+    /** The text and icon fields of those extras (primaryInfo, chipExpandedText, chipIcon ...) without style=1. */
+    boolean samsungInfo = false;
     int fgs = FGS_NONE;
     /** Media only: play silence through an AudioTrack, so the session is really playing. */
     boolean silentAudio = false;
@@ -74,7 +76,7 @@ final class ChipRecipe {
                     .put("style", style).put("chip", chip).put("promote", promote).put("ongoing", ongoing)
                     .put("ownGroup", ownGroup).put("colorized", colorized).put("textIcon", textIcon)
                     .put("category", category).put("samsungAutomation", samsungAutomation)
-                    .put("samsungLegacy", samsungLegacy).put("fgs", fgs).put("silentAudio", silentAudio)
+                    .put("samsungLegacy", samsungLegacy).put("samsungInfo", samsungInfo).put("fgs", fgs).put("silentAudio", silentAudio)
                     .put("audioFocus", audioFocus).put("tick", tick).put("mediaState", mediaState)
                     .put("seconds", seconds);
         } catch (JSONException ignored) { }
@@ -98,6 +100,7 @@ final class ChipRecipe {
         r.category = o.optString("category", r.category);
         r.samsungAutomation = o.optBoolean("samsungAutomation", r.samsungAutomation);
         r.samsungLegacy = o.optBoolean("samsungLegacy", r.samsungLegacy);
+        r.samsungInfo = o.optBoolean("samsungInfo", r.samsungInfo);
         r.fgs = o.optInt("fgs", r.fgs);
         r.silentAudio = o.optBoolean("silentAudio", r.silentAudio);
         r.audioFocus = o.optBoolean("audioFocus", r.audioFocus);
@@ -168,6 +171,7 @@ final class ChipRecipe {
         sb.append(textIcon ? ", text icon" : ", app icon");
         if (samsungAutomation) sb.append(", Samsung automation extra");
         if (samsungLegacy) sb.append(", Samsung One UI 7 extras");
+        else if (samsungInfo) sb.append(", Samsung chip info extras (no style)");
         if (style == STYLE_MEDIA) {
             sb.append(", media state ").append(mediaState == PlaybackState.STATE_PLAYING ? "playing"
                     : mediaState == PlaybackState.STATE_PAUSED ? "paused" : "buffering");
@@ -255,6 +259,32 @@ final class ChipRecipe {
         j.chip = CHIP_NONE;
         j.promote = false;
         out.add(j);
+
+        // On a Galaxy S25 with One UI 9, A to D were promoted by Android but drew no chip and no icon.
+        // They all use the LOG IN text drawn as a bitmap for the small icon; these use the app's icon.
+        ChipRecipe k = a.copy();
+        k.id = "K";
+        k.label = "Live Update with the app icon";
+        k.textIcon = false;
+        out.add(k);
+
+        ChipRecipe l = b.copy();
+        l.id = "L";
+        l.label = "App icon + Samsung automation extra";
+        l.textIcon = false;
+        out.add(l);
+
+        ChipRecipe m = c.copy();
+        m.id = "M";
+        m.label = "Countdown, app icon + Samsung extra";
+        m.textIcon = false;
+        out.add(m);
+
+        ChipRecipe n = l.copy();
+        n.id = "N";
+        n.label = "App icon + Samsung extra + chip info";
+        n.samsungInfo = true;
+        out.add(n);
 
         return out;
     }

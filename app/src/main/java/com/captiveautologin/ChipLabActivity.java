@@ -44,9 +44,11 @@ import java.util.Locale;
  */
 public final class ChipLabActivity extends Activity {
 
-    private static final String[] VERDICTS = {"chip in status bar", "Now Bar only", "icon only", "nothing"};
+    private static final String[] VERDICTS = {
+            "chip in status bar", "Now Bar only", "card in shade, no chip", "icon only", "nothing"};
     private static final int[] VERDICT_LABELS = {
-            R.string.lab_saw_chip, R.string.lab_saw_nowbar, R.string.lab_saw_icon, R.string.lab_saw_nothing
+            R.string.lab_saw_chip, R.string.lab_saw_nowbar, R.string.lab_saw_card, R.string.lab_saw_icon,
+            R.string.lab_saw_nothing
     };
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -149,6 +151,16 @@ public final class ChipLabActivity extends Activity {
         Ui.click(all, new Runnable() {
             @Override public void run() {
                 if (!start(new Runnable() { @Override public void run() { ChipLabService.runAll(ChipLabActivity.this, 12, delay()); } })) return;
+                afterStart();
+            }
+        });
+
+        final List<ChipRecipe> appIcon = new java.util.ArrayList<ChipRecipe>();
+        for (ChipRecipe r : ChipRecipe.presets()) if ("KLMN".contains(r.id)) appIcon.add(r);
+        Button some = button(content, getString(R.string.lab_run_some, "K", "N", 12), R.style.Btn_Text);
+        Ui.click(some, new Runnable() {
+            @Override public void run() {
+                if (!start(new Runnable() { @Override public void run() { ChipLabService.runSome(ChipLabActivity.this, appIcon, 12, delay()); } })) return;
                 afterStart();
             }
         });
@@ -294,6 +306,9 @@ public final class ChipLabActivity extends Activity {
         switchRow(editorBox, getString(R.string.lab_samsung_legacy), custom.samsungLegacy, new Bool() {
             @Override public void set(boolean v) { custom.samsungLegacy = v; saveCustom(); }
         });
+        switchRow(editorBox, getString(R.string.lab_samsung_info), custom.samsungInfo, new Bool() {
+            @Override public void set(boolean v) { custom.samsungInfo = v; saveCustom(); }
+        });
         switchRow(editorBox, getString(R.string.lab_ongoing), custom.ongoing, new Bool() {
             @Override public void set(boolean v) { custom.ongoing = v; saveCustom(); }
         });
@@ -397,10 +412,11 @@ public final class ChipLabActivity extends Activity {
         final String verdict = last.optString("verdict", "");
         if (verdict.isEmpty()) {
             title(box, getString(R.string.lab_ask, last.optString("id"), last.optString("label")));
-            LinearLayout r1 = horizontal(box), r2 = horizontal(box);
+            LinearLayout line = null;
             for (int i = 0; i < VERDICTS.length; i++) {
                 final String v = VERDICTS[i];
-                Ui.click(button(i < 2 ? r1 : r2, getString(VERDICT_LABELS[i]), i == 0 ? R.style.Btn_Filled : R.style.Btn_Tonal),
+                if (i % 2 == 0) line = horizontal(box);
+                Ui.click(button(line, getString(VERDICT_LABELS[i]), i == 0 ? R.style.Btn_Filled : R.style.Btn_Tonal),
                         new Runnable() {
                             @Override public void run() { mark(last.optLong("key"), v); }
                         });
