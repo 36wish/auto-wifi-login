@@ -26,12 +26,18 @@ import java.util.zip.ZipOutputStream;
  * Keeps a copy of every login page the app couldn't get through, so the solver can be improved later.
  * Each failure is a folder in the app's private storage:
  *   report.json        when, which network, why it stopped, and what the solver saw and did each round
- *   page-N.html        the HTML of each page reached (same-origin frames as page-N-frame-M.html)
+ *   page-N.html        the live HTML of each page reached, shadow DOM included (frames: page-N-frame-M.html)
+ *   page-N.json        that page's form state, stylesheets, scripts, cookies and storage, and what it sent
+ *   page-N-style-M.css stylesheet text the page let us read
+ *   page-N.jpg         a picture of the page, when the WebView could draw one
+ *   requests.json      every request the page made, in order
+ *   resources.json     the page's own files (scripts, styles, images...) and where each was saved in res/
  *   manual-steps.json  added if you then finished the login by hand: what you tapped and typed (no passwords)
- * Nothing leaves the phone unless you export it.
+ * Passwords are never stored. Nothing leaves the phone unless you export it.
  */
 public final class FailureLog {
     private static final int KEEP = 30;
+    private static final int KEEP_FILES = 10; // only the newest reports keep the downloaded page files
     private static final long MANUAL_MATCH_MS = 48L * 3600_000;
     private static final Charset UTF8 = Charset.forName("UTF-8");
 
@@ -44,7 +50,8 @@ public final class FailureLog {
     }
 
     public static void record(final Context ctx, final String portalKey, final String ssid, final String startUrl,
-                              final String reason, final JSONArray rounds, final List<JSONObject> pages) {
+                              final String reason, final JSONArray rounds, final List<JSONObject> pages,
+                              final List<JSONObject> requests, final android.net.Network network, final String userAgent) {
         final Context app = ctx.getApplicationContext();
         new Thread(new Runnable() {
             @Override public void run() {
@@ -70,6 +77,7 @@ public final class FailureLog {
                         write(new File(f, file), p.optString("html"));
                         JSONObject meta = new JSONObject().put("file", file)
                                 .put("url", p.optString("url")).put("title", p.optString("title"));
+                        writePageData(f, i + 1, p, meta);
                         JSONArray frames = p.optJSONArray("frames");
                         if (frames != null) {
                             JSONArray frameFiles = new JSONArray();
@@ -84,6 +92,12 @@ public final class FailureLog {
                     }
                     report.put("pages", pageList);
                     write(new File(f, "report.json"), report.toString(2));
+                    if (requests != null && !requests.isEmpty()) {
+                        write(new File(f, "requests.json"), new JSONArray(requests).toString(2));
+                        // Last: this waits on the network, and the report above is already safe.
+                        JSONArray res = PageBundle.download(app, network, userAgent, requests, pages, new File(f, "res"));
+                        if (res.length() > 0) write(new File(f, "resources.json"), res.toString(2));
+                    }
                     prune(app);
                 } catch (JSONException | IOException e) {
                     new Store(app).log("Couldn't save the failed page: " + e.getMessage());
@@ -143,21 +157,26 @@ public final class FailureLog {
         File[] fs = folders(ctx);
         ZipOutputStream zip = new ZipOutputStream(os);
         byte[] buf = new byte[16384];
-        for (File f : fs) {
-            File[] files = f.listFiles();
-            if (files == null) continue;
-            for (File file : files) {
-                zip.putNextEntry(new ZipEntry(f.getName() + "/" + file.getName()));
-                InputStream in = new FileInputStream(file);
-                int n;
-                while ((n = in.read(buf)) > 0) zip.write(buf, 0, n);
-                in.close();
-                zip.closeEntry();
-            }
-        }
+        for (File f : fs) addToZip(zip, f, f.getName(), buf);
         zip.finish();
         zip.flush();
         return fs.length;
+    }
+
+    private static void addToZip(ZipOutputStream zip, File dir, String prefix, byte[] buf) throws IOException {
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        Arrays.sort(files);
+        for (File file : files) {
+            String name = prefix + "/" + file.getName();
+            if (file.isDirectory()) { addToZip(zip, file, name, buf); continue; }
+            zip.putNextEntry(new ZipEntry(name));
+            try (InputStream in = new FileInputStream(file)) {
+                int n;
+                while ((n = in.read(buf)) > 0) zip.write(buf, 0, n);
+            }
+            zip.closeEntry();
+        }
     }
 
     public static void deleteAll(Context ctx) {
@@ -165,6 +184,39 @@ public final class FailureLog {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /** page-N.json (everything the snapshot has besides the HTML), its stylesheets and its picture. */
+    private static void writePageData(File f, int n, JSONObject p, JSONObject meta) throws JSONException, IOException {
+        JSONObject data = new JSONObject();
+        java.util.Iterator<String> keys = p.keys();
+        while (keys.hasNext()) {
+            String k = keys.next();
+            if (k.equals("html") || k.equals("frames") || k.equals("screenshot")) continue;
+            data.put(k, p.get(k));
+        }
+        JSONArray styles = data.optJSONArray("styles");
+        if (styles != null) {
+            for (int j = 0; j < styles.length(); j++) {
+                JSONObject st = styles.optJSONObject(j);
+                if (st == null || st.isNull("text") || st.optString("text").isEmpty()) { if (st != null) st.remove("text"); continue; }
+                String css = "page-" + n + "-style-" + (j + 1) + ".css";
+                write(new File(f, css), (st.optString("href").isEmpty() ? "" : "/* " + st.optString("href") + " */\n") + st.optString("text"));
+                st.remove("text");
+                st.put("file", css);
+            }
+        }
+        if (data.length() > 0) {
+            write(new File(f, "page-" + n + ".json"), data.toString(2));
+            meta.put("data", "page-" + n + ".json");
+        }
+        String shot = p.optString("screenshot");
+        if (!shot.isEmpty()) {
+            try (OutputStream os = new FileOutputStream(new File(f, "page-" + n + ".jpg"))) {
+                os.write(android.util.Base64.decode(shot, android.util.Base64.DEFAULT));
+                meta.put("screenshot", "page-" + n + ".jpg");
+            } catch (IllegalArgumentException ignored) { }
+        }
+    }
 
     private static File[] folders(Context ctx) {
         File[] fs = dir(ctx).listFiles();
@@ -191,6 +243,7 @@ public final class FailureLog {
     private static void prune(Context ctx) {
         File[] fs = folders(ctx);
         for (int i = KEEP; i < fs.length; i++) deleteTree(fs[i]);
+        for (int i = KEEP_FILES; i < Math.min(KEEP, fs.length); i++) deleteTree(new File(fs[i], "res"));
     }
 
     private static void deleteTree(File f) {

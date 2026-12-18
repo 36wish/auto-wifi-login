@@ -74,7 +74,9 @@ final class Notifier {
         PendingIntent open = PendingIntent.getActivity(c, 2, new Intent(c, MainActivity.class),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder b = new Notification.Builder(c, CH_ACTIVITY)
-                .setSmallIcon(R.drawable.ic_stat)
+                // The words themselves as the status bar icon: shows on every phone, with or
+                // without Live Update chips (Samsung hides those for most apps).
+                .setSmallIcon(textIcon(c, c.getString(R.string.signing_in_icon)))
                 .setContentTitle(c.getString(R.string.signing_in_title, name))
                 .setProgress(0, 0, true)
                 .setContentIntent(open)
@@ -89,6 +91,43 @@ final class Notifier {
         Notification n = b.build();
         nm.notify(ID_ACTIVITY, n);
         checkChipSoon(c, n);
+    }
+
+    /**
+     * A status bar icon made of up to two short lines of text ("LOG" / "IN"), drawn white on clear
+     * like any status bar icon so the system can tint it. Falls back to the normal icon if drawing fails.
+     */
+    static android.graphics.drawable.Icon textIcon(Context c, String text) {
+        try {
+            float dp = c.getResources().getDisplayMetrics().density;
+            int size = Math.round(24 * dp);
+            android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas cv = new android.graphics.Canvas(bm);
+            android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            p.setColor(0xFFFFFFFF);
+            p.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD));
+            p.setTextAlign(android.graphics.Paint.Align.CENTER);
+            String[] lines = text.split("\n");
+            int n = Math.min(lines.length, 2);
+            // Largest text size that fits every line across and both lines down.
+            float ts = size / (n == 1 ? 1.6f : 2.1f);
+            for (int i = 0; i < n; i++) {
+                p.setTextSize(ts);
+                float w = p.measureText(lines[i]);
+                if (w > size * 0.98f) ts = ts * size * 0.98f / w;
+            }
+            p.setTextSize(ts);
+            android.graphics.Paint.FontMetrics fm = p.getFontMetrics();
+            float lineH = ts * 0.95f;
+            float top = (size - lineH * n) / 2f;
+            for (int i = 0; i < n; i++) {
+                float baseline = top + lineH * i + (lineH - (fm.ascent + fm.descent)) / 2f;
+                cv.drawText(lines[i], size / 2f, baseline, p);
+            }
+            return android.graphics.drawable.Icon.createWithBitmap(bm);
+        } catch (Throwable t) {
+            return android.graphics.drawable.Icon.createWithResource(c, R.drawable.ic_stat);
+        }
     }
 
     /**

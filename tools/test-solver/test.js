@@ -172,5 +172,63 @@ t('tomizone: presses the Get Online link that has no href', TOMI, (r) => r.click
 t('react-style div with a pointer cursor is pressed', `<style>.cta{cursor:pointer}</style><p>Free WiFi</p><div class="cta" id=c>Connect</div>`,
  (r) => r.clicked && r.clicked.id === 'c');
 t('plain heading saying Free WiFi is not pressed', `<h1>Free WiFi</h1><p>Welcome</p>`, (r) => !r.clicked);
-console.log(fail ? fail + ' FAILED' : 'ALL PASSED (1.8)');
+
+// 1.16: failure portals from the ESP32 test rig.
+t('math captcha stops and asks, even with a Connect button', `
+ <form><p>To prevent abuse, please answer: <b>what is 3 + 4?</b></p><input type=text name=answer><button>Connect</button></form>`,
+ (r) => r.mustStop && r.blockers.some(b => b.kind === 'captcha') && !r.clicked);
+t('recaptcha widget stops', `<form><div class="g-recaptcha"></div><button>Connect</button></form>`,
+ (r) => r.mustStop && !r.clicked);
+t('pre-selected paid plan is switched to the free one', `
+ <form><label><input type=radio name=plan value=paid checked id=p> 24 hours - $9.99</label>
+ <label><input type=radio name=plan value=free id=f> 30 minutes - Free</label><button>Continue</button></form>`,
+ (r, w) => v(w,'#f').checked && !v(w,'#p').checked && r.clicked && r.clicked.text === 'Continue');
+t('terms box inside a shadow root is ticked and its button pressed', `<x-login></x-login><script>
+ customElements.define('x-login', class extends HTMLElement { connectedCallback() { const r = this.attachShadow({mode:'open'});
+ r.innerHTML = '<form><label><input type=checkbox name=agree id=ag> I accept the terms</label><button id=go>Connect</button></form>'; } });
+ </script>`,
+ (r, w) => w.document.querySelector('x-login').shadowRoot.getElementById('ag').checked && r.clicked && r.clicked.id === 'go');
+t('cookie banner is rejected before connecting', `
+ <form id=f><button id=go>Connect</button></form>
+ <div id=cc style="position:fixed;left:0;right:0;bottom:0"><b>We value your privacy</b><p>We use cookies.</p>
+ <button id=acc>Accept all</button> <a href=# id=rej onclick="document.getElementById('cc').remove();return false">Reject</a></div>`,
+ (r, w) => r.actions.some(a => a.consent && a.d.id === 'rej') && r.clicked && r.clicked.id === 'go');
+t('a portal "Decline" button outside a consent box is never pressed', `
+ <p>We use cookies to run this hotspot.</p><button id=d>Decline</button><button id=a>Accept and connect</button>`,
+ (r) => !r.actions.some(a => a.consent) && r.clicked && r.clicked.id === 'a');
+t('disabled button with a terms dialog: opens the terms first', `
+ <button type=button id=open onclick="document.getElementById('dlg').setAttribute('open','')">Read the terms</button>
+ <form><button id=go disabled>Connect</button></form>
+ <dialog id=dlg><p>Terms</p><button id=yes>I agree</button></dialog>`,
+ (r) => r.clicked && r.clicked.id === 'open');
+t('disabled button with the terms dialog open: presses I agree', `
+ <form><button id=go disabled>Connect</button></form>
+ <dialog id=dlg open><p>Terms</p><button id=yes>I agree</button><button>Close</button></dialog>`,
+ (r) => r.clicked && r.clicked.id === 'yes');
+t('only control is an image with no text: pressed', `<h2>Welcome</h2>
+ <img id=go src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width=140 height=140 style="cursor:pointer">`,
+ (r) => r.clicked && r.clicked.id === 'go');
+t('a loading page asks for more patience', `<div id=app><p>Loading...</p></div>`, (r) => !r.clicked && r.waiting);
+t('scrolling the terms box enables the button', `
+ <div id=t style="height:50px;overflow:auto"><p>1</p><p>2</p><p>3</p><p>4</p></div>
+ <form><button id=b disabled>Accept and connect</button></form>
+ <script>var t = document.getElementById('t');
+ Object.defineProperty(t, 'scrollHeight', { value: 200 }); Object.defineProperty(t, 'clientHeight', { value: 50 });
+ t.addEventListener('scroll', function(){ window.scrolled = true; document.getElementById('b').disabled = false; });</script>`,
+ (r, w) => w.scrolled && r.clicked && r.clicked.id === 'b');
+t('required email with no email in the profile: stops and asks', `
+ <form><label>Email<input type=email name=email required></label>
+ <label><input type=checkbox name=agree required> I agree to the terms</label><button>Continue</button></form>`,
+ (r) => r.mustStop && !r.clicked && r.blockers.some(b => b.kind === 'info'), { profile: { firstName: 'Felix' } });
+t('a learned click whose button is gone does not land on Buy by position', `
+ <form action=/buy><button id=buy>Buy 24-hour pass - $4.99</button></form>
+ <form action=/login><input type=hidden name=plan value=free><button id=free>Use free WiFi (30 min)</button></form>`,
+ (r) => r.clicked && r.clicked.id === 'free',
+ { __url: 'http://192.168.4.1/portal', recipe: { '192.168.4.1/portal': [{ type: 'click', d: { tag: 'button', id: '', name: '', type: 'submit', text: 'Connect', f: 0, idx: 0 } }] } });
+t('an "activating" page asks for more patience', `<h2>Activating</h2><p>Your session is being activated. This can take up to a minute.</p>`,
+ (r) => !r.clicked && r.waiting);
+t('"You\'re online" counts as success', `<h2>You're online</h2><p>Login complete.</p>`, (r) => r.success);
+t('curly apostrophe "I’ve read" terms box is ticked', `<label><input type=checkbox id=a> I’ve read the rules</label><button id=b>Go online</button>`,
+ (r, w) => v(w,'#a').checked && r.clicked && r.clicked.id === 'b');
+console.log(fail ? fail + ' FAILED' : 'ALL PASSED (1.16)');
 process.exitCode = fail ? 1 : 0;
