@@ -133,5 +133,17 @@ t('guest register page: fills email, ticks terms, presses Register', `
 t('"Already registered? Log in" is not a register link', `
  <form><input name=user placeholder=Username><input type=password name=pw><button>Sign in</button></form><a href="#">Already registered? Log in</a>`,
  (r) => r.mustStop && !r.clicked);
+// 1.12: UniFi hotspot portal (from a real failure). The checkbox sits alone in an empty label, its text is
+// in the next box, and Login stays disabled until it's ticked (the page enables it a moment later).
+const UNIFI = `<div class="css-816838"><label class="css-1aejq1x"><input class="css-1xdjxu0" type="checkbox" name="tos"
+ onchange="setTimeout(()=>{document.getElementById('login').disabled=!this.checked},0)"><span class="css-wfk4fo"></span></label>
+ <div class="css-1y6m565"><span>I accept the&nbsp;</span><button type="button" class="css-mam4fd">Terms of Service</button></div></div>
+ <button type="button" id="login" disabled="">Login</button>`;
+t('unifi: ticks terms checkbox whose text is in the next box', UNIFI, (r, w) => v(w,'[name=tos]').checked && r.actions.some(a => a.type === 'check'));
+t('unifi: presses Login once enabled', UNIFI.replace('disabled=""', '').replace('type="checkbox" name="tos"', 'type="checkbox" checked name="tos"'),
+ (r) => r.clicked && r.clicked.id === 'login');
+t('checkbox named tos with no text at all', `<input type=checkbox name=tos id=q><button id=g>Continue</button>`,
+ (r, w) => v(w,'#q').checked && r.clicked.id === 'g');
+t('terms off: unifi checkbox becomes a blocker', UNIFI, (r, w) => r.mustStop && !v(w,'[name=tos]').checked, { acceptTerms: false });
 console.log(fail ? fail + ' FAILED' : 'ALL PASSED (1.8)');
 process.exitCode = fail ? 1 : 0;

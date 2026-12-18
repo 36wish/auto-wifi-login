@@ -90,6 +90,14 @@
       if (next && next.textContent && next.textContent.length < 300) parts.push(next.textContent);
       var par = el.parentElement;
       if (par && par.textContent && par.textContent.length < 400) parts.push(par.textContent);
+      // A styled checkbox often sits alone in an empty <label>, with its text in a neighbouring box
+      // ("I accept the Terms of Service"). Climb a few levels to the first ancestor that has short text.
+      if ((el.type === 'checkbox' || el.type === 'radio' || el.getAttribute('role') === 'checkbox') && !parts.join('').trim()) {
+        for (var up = par && par.parentElement, i = 0; up && i < 3; up = up.parentElement, i++) {
+          var tx = (up.textContent || '').trim();
+          if (tx) { if (tx.length < 400) parts.push(tx); break; }
+        }
+      }
     }
     return clip(parts.join(' '), 300);
   }
@@ -197,7 +205,7 @@
     company: /company|organi[sz]ation|employer|empresa|firma|societe|azienda|公司|会社|회사|компани/,
     sensitive: /birth|\bdob\b|\bage\b|geburt|nacimiento|naissance|nascita|生日|生年|생년|рожден|gender|\bsex\b|passport|national id|\bid number|\bssn\b|tax|nationality/,
     search: /search|\bq\b|suche|buscar|recherche/,
-    terms: /agree|accept|terms|conditions|policy|privacy|\baup\b|acceptable use|consent|i have read|i ve read|read and|confirm|acknowledge|acepto|acuerdo|condiciones|terminos|politica|accepte|j accepte|conditions generales|akzeptiere|bedingungen|zustimme|einverstanden|nutzungsbedingungen|accetto|condizioni|termini|concordo|aceito|termos|ga akkoord|voorwaarden|akkoord|zgadzam|akceptuje|regulamin|kabul|sartlar|kosullar|dong y|dieu khoan|setuju|syarat|ketentuan|同意|条款|条件|协议|規約|利用規約|동의|약관|соглас|услови|ยอมรับ|เงื่อนไข/,
+    terms: /agree|accept|terms|\btos\b|\btoc\b|\bt ?& ?c\b|\bt ?and ?c\b|\beula\b|\bagb\b|conditions|policy|privacy|\baup\b|acceptable use|consent|i have read|i ve read|read and|confirm|acknowledge|acepto|acuerdo|condiciones|terminos|politica|accepte|j accepte|conditions generales|akzeptiere|bedingungen|zustimme|einverstanden|nutzungsbedingungen|accetto|condizioni|termini|concordo|aceito|termos|ga akkoord|voorwaarden|akkoord|zgadzam|akceptuje|regulamin|kabul|sartlar|kosullar|dong y|dieu khoan|setuju|syarat|ketentuan|同意|条款|条件|协议|規約|利用規約|동의|약관|соглас|услови|ยอมรับ|เงื่อนไข/,
     marketing: /newsletter|marketing|offers|offer from|promotion|promotional|promo|special offers|deals|news and|updates from|subscribe|mailing list|partners|third part|advertis|e mail updates|email updates|keep me|send me|boletin|ofertas|publicidad|werbung|angebote|offres|promozion|offerte|营销|推广|优惠|広告|メルマガ|광고|рассылк|реклам|kampanya/,
     free: /free|complimentary|gratis|gratuit|kostenlos|gratuito|basic|standard|guest|免费|無料|무료|бесплат|ucretsiz|mien phi/,
     paid: /premium|paid|buy|purchase|upgrade|pay|\$|€|£|¥|plan|pass|day pass|hour pass/,

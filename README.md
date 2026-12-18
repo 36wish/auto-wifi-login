@@ -104,7 +104,7 @@ the last one. One-time setup in the repo's *Settings > Secrets and variables > A
 - `SIGNING_KEYSTORE_BASE64`: the keystore as base64 (`base64 -w0 signing.keystore`)
 - `SIGNING_KEYSTORE_PASSWORD`: the keystore password
 
-**Solver tests** (runs `solver.js` against 17 sample portal pages in jsdom):
+**Solver tests** (runs `solver.js` against 29 sample portal pages in jsdom):
 
 ```
 cd tools/test-solver && npm install && npm test
