@@ -7,6 +7,8 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Network;
+import android.os.Build;
+import android.os.Bundle;
 
 final class Notifier {
     static final String CH_WATCH = "watch_quiet";
@@ -64,16 +66,43 @@ final class Notifier {
         if (nm == null) return;
         PendingIntent open = PendingIntent.getActivity(c, 2, new Intent(c, MainActivity.class),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification n = new Notification.Builder(c, CH_ACTIVITY)
+        Notification.Builder b = new Notification.Builder(c, CH_ACTIVITY)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(c.getString(R.string.signing_in_title, name))
                 .setProgress(0, 0, true)
                 .setContentIntent(open)
                 .setOngoing(true)
+                .setShowWhen(false)
                 .setOnlyAlertOnce(true)
-                .setCategory(Notification.CATEGORY_PROGRESS)
-                .build();
-        nm.notify(ID_ACTIVITY, n);
+                .setCategory(Notification.CATEGORY_PROGRESS);
+        promote(b, c.getString(R.string.signing_in_chip));
+        nm.notify(ID_ACTIVITY, b.build());
+    }
+
+    /**
+     * Android 16 (API 36) can show an ongoing notification as a Live Update: a chip in the
+     * status bar with a short text. The app is built against an older SDK, so the two
+     * builder methods are looked up at run time. Older phones keep the plain notification.
+     */
+    static void promote(Notification.Builder b, String chip) {
+        if (Build.VERSION.SDK_INT < 36) return;
+        try {
+            Notification.Builder.class.getMethod("setRequestPromotedOngoing", boolean.class).invoke(b, true);
+            java.lang.reflect.Method m;
+            try {
+                m = Notification.Builder.class.getMethod("setShortCriticalText", String.class);
+            } catch (NoSuchMethodException e) {
+                m = Notification.Builder.class.getMethod("setShortCriticalText", CharSequence.class);
+            }
+            m.invoke(b, chip);
+            return;
+        } catch (Throwable ignored) { }
+        try {
+            Bundle x = new Bundle();
+            x.putBoolean("android.requestPromotedOngoing", true);
+            x.putString("android.shortCriticalText", chip);
+            b.addExtras(x);
+        } catch (Throwable ignored) { }
     }
 
     static void cancelSigningIn(Context c) {

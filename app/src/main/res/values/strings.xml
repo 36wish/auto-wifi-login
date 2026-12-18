@@ -148,6 +148,8 @@
     <!-- Notifications -->
     <string name="ch_watch">Watching WiFi (can be turned off)</string>
     <string name="ch_activity">Signing in</string>
+    <!-- Live Update chip in the status bar on Android 16+. Keep it short: the chip is narrow. -->
+    <string name="signing_in_chip">Logging in</string>
     <string name="signing_in_title">Signing in to %1$s for you…</string>
     <string name="row_watch_notif">Watching notification</string>
     <string name="row_watch_notif_sub">Android needs it while the app watches. Tap to hide it.</string>
