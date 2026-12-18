@@ -21,20 +21,30 @@
   function norm(s) {
     s = (s == null ? '' : String(s)).toLowerCase();
     try { s = s.normalize('NFD').replace(/[̀-ͯ]/g, ''); } catch (e) {}
-    return s.replace(/[_\-]+/g, ' ').replace(/\s+/g, ' ').trim();
+    // Apostrophes become spaces, so "you're online" matches "you re online" and "I've read" matches "i ve read".
+    return s.replace(/[_\-'\u2019`]+/g, ' ').replace(/\s+/g, ' ').trim();
   }
   function clip(s, n) { s = (s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n) : s; }
 
-  // Collect the top document and any same-origin frames.
+  // Collect the top document, any same-origin frames, and open shadow roots (web components).
   var docs = [];
   (function collect(d, depth) {
-    if (!d || depth > 3) return;
+    if (!d || depth > 3 || docs.length > 30) return;
     docs.push(d);
     var frames = d.querySelectorAll('iframe,frame');
     for (var i = 0; i < frames.length; i++) {
       try { collect(frames[i].contentDocument, depth + 1); } catch (e) { /* cross-origin */ }
     }
+    var els = d.querySelectorAll('*');
+    for (var j = 0; j < els.length && j < 5000; j++) if (els[j].shadowRoot) collect(els[j].shadowRoot, depth + 1);
   })(document, 0);
+  // A shadow root has querySelectorAll and getElementById, but not the getElementsBy* lists.
+  function byTag(root, tag) { return root.getElementsByTagName ? root.getElementsByTagName(tag) : root.querySelectorAll(tag); }
+  function byName(root, name) {
+    if (root.getElementsByName) return root.getElementsByName(name);
+    try { return root.querySelectorAll('[name="' + name.replace(/"/g, '\\"') + '"]'); } catch (e) { return []; }
+  }
+  function rootOf(el) { return el.getRootNode ? el.getRootNode() : el.ownerDocument; }
 
   function all(sel) {
     var r = [];
@@ -68,7 +78,7 @@
 
   function labelText(el) {
     var parts = [];
-    var d = el.ownerDocument;
+    var d = rootOf(el);
     if (el.id) {
       try {
         var l = d.querySelector('label[for="' + (window.CSS && CSS.escape ? CSS.escape(el.id) : el.id) + '"]');
@@ -116,7 +126,7 @@
   function descriptor(el) {
     var tag = el.tagName.toLowerCase();
     var text = clip(el.innerText || el.textContent || el.value || el.getAttribute('aria-label') || el.alt || '', 60);
-    var sameTag = docs[el.__cpaFrame || 0].getElementsByTagName(tag);
+    var sameTag = byTag(docs[el.__cpaFrame || 0], tag);
     var idx = Array.prototype.indexOf.call(sameTag, el);
     return { tag: tag, id: el.id || '', name: el.getAttribute('name') || '', type: el.type || '',
              text: text, f: el.__cpaFrame || 0, idx: idx };
@@ -127,17 +137,17 @@
     var doc = docs[d.f || 0] || document, el = null;
     if (d.id) el = doc.getElementById(d.id);
     if (!el && d.name) {
-      var byName = doc.getElementsByName(d.name);
-      for (var i = 0; i < byName.length; i++) if (byName[i].tagName.toLowerCase() === d.tag) { el = byName[i]; break; }
+      var named = byName(doc, d.name);
+      for (var i = 0; i < named.length; i++) if (named[i].tagName.toLowerCase() === d.tag) { el = named[i]; break; }
     }
     if (!el && d.text) {
-      var list = doc.getElementsByTagName(d.tag);
+      var list = byTag(doc, d.tag);
       for (var j = 0; j < list.length; j++) {
         var t = clip(list[j].innerText || list[j].textContent || list[j].value || '', 60);
         if (t && t === d.text) { el = list[j]; break; }
       }
     }
-    if (!el && d.idx >= 0) el = doc.getElementsByTagName(d.tag)[d.idx] || null;
+    if (!el && d.idx >= 0) el = byTag(doc, d.tag)[d.idx] || null;
     if (el) el.__cpaFrame = d.f || 0;
     return el;
   }
@@ -217,6 +227,9 @@
   var HARD_NEG = /decline|reject|refuse|cancel|disagree|deny|no thanks|not now|premium|buy|purchase|\bpay\b|payment|upgrade|sign ?up|register|create (an )?account|facebook|google|apple id|with apple|twitter|linkedin|instagram|wechat|weixin|line login|kakao|sms|text me|send code|get code|voucher|forgot|reset|log ?out|sign ?out|disconnect|download|install|app store|play store|call us|rechazar|cancelar|ablehnen|abbrechen|refuser|annuler|rifiuta|annulla|拒绝|取消|拒否|キャンセル|거부|취소|отказ|отмена/;
   var SOFT_NEG = /terms|conditions|policy|privacy|learn more|more info|details|read more|help|faq|support|language|english|espanol|francais|deutsch|\bback\b|home|contact|about|close|imprint|impressum|cookie/;
 
+  // A question only a person should answer: "what is 3 + 4?", "type the characters", "not a robot".
+  var CAPTCHA = /captcha|security (question|check)|are you (a )?human|not a robot|anti ?spam|prove you|type the (characters|letters|text|word)|enter the (characters|letters|text) (shown|above|below|in the)|what is \d+ ?(\+|plus|minus|times|x|\*|×) ?\d+|\d+ ?(\+|×|\*) ?\d+ ?=? ?\?|验证码|驗證碼|認証コード|보안 문자|капч/;
+
   // ---------- page state ----------
   var pageText = norm((body && (body.innerText || body.textContent)) || '').slice(0, 20000);
   if (RX.success.test(pageText)) out.success = true;
@@ -244,14 +257,25 @@
         if (a.type === 'radio') { if (!el.checked) { setChecked(el, true); record('radio', el); } }
         else if (a.v != null && el.value !== a.v) { setValue(el, a.v); record('select', el, { v: a.v }); }
       } else if (a.type === 'click' || a.type === 'submit') {
+        // Only press it again if it's still the same button: a page can change, and a lookup by
+        // position alone could land on "Buy" or "Log out".
+        var now = norm(clip(el.innerText || el.textContent || el.value || '', 60));
+        var was = norm((a.d && a.d.text) || '');
+        if (was && now !== was) return;
+        if (!was && HARD_NEG.test(now)) return;
         replayClick = { el: el, type: a.type };
       }
     });
   }
 
+  // Widget captchas (reCAPTCHA, hCaptcha, Turnstile) can't be done for the user.
+  if (all('.g-recaptcha,.h-captcha,.cf-turnstile,iframe[src*="recaptcha"],iframe[src*="hcaptcha"],iframe[src*="turnstile"]').length) {
+    out.blockers.push({ kind: 'captcha', label: 'a "not a robot" check' });
+  }
+
   // ---------- 2. heuristics: fill text fields ----------
   var inputs = all('input,textarea,select').filter(visible);
-  var filledSomething = false, needsInfo = [];
+  var filledSomething = false, needsInfo = [], needsEls = [];
 
   inputs.forEach(function (el) {
     var tag = el.tagName.toLowerCase();
@@ -292,6 +316,7 @@
     if (type === 'search' || (RX.search.test(norm(el.name)) && !isRequired(el))) return;
     if (el.value) return; // already filled (by the page, the recipe, or autofill)
 
+    if (CAPTCHA.test(h)) { out.blockers.push({ kind: 'captcha', label: clip(labelText(el), 60) }); return; }
     var kind = null;
     if (type === 'email' || RX.email.test(h)) kind = 'email';
     else if (RX.otp.test(h)) kind = 'otp';
@@ -307,12 +332,13 @@
 
     if (kind === 'otp') { out.blockers.push({ kind: 'code', label: clip(labelText(el), 60) }); return; }
     if (kind === 'sensitive' || !kind) {
-      if (isRequired(el)) needsInfo.push(clip(labelText(el) || el.name || type, 60));
+      if (isRequired(el)) { needsInfo.push(clip(labelText(el) || el.name || type, 60)); needsEls.push(el); }
       return;
     }
     var v = profile[kind];
     if (!v) {
       if (isRequired(el) || kind === 'room') needsInfo.push(clip(labelText(el) || kind, 60));
+      if (isRequired(el)) needsEls.push(el);
       return;
     }
     if (act) { setValue(el, v); record('fill', el, { kind: kind }); filledSomething = true; }
@@ -328,7 +354,7 @@
     if (RX.marketing.test(h)) return; // never opt in to marketing
     var termsLike = RX.terms.test(h);
     if (!termsLike && !(isNative && el.required)) return;
-    if (!visible(el) && !(el.closest && el.closest('label')) && !(el.id && el.ownerDocument.querySelector('label[for="' + el.id + '"]'))) return;
+    if (!visible(el) && !(el.closest && el.closest('label')) && !(el.id && rootOf(el).querySelector('label[for="' + el.id + '"]'))) return;
     if (on) return;
     if (!cfg.acceptTerms) { out.blockers.push({ kind: 'terms', label: clip(labelText(el), 80) }); return; }
     if (!act) return;
@@ -345,7 +371,18 @@
   });
   Object.keys(radioGroups).forEach(function (g) {
     var group = radioGroups[g];
-    if (group.some(function (r) { return r.checked; })) return;
+    var picked = group.filter(function (r) { return r.checked; })[0];
+    if (picked) {
+      // A paid plan ticked by default next to a free one: switch to the free one.
+      var ph = norm(labelText(picked) + ' ' + picked.value);
+      if (!(RX.paid.test(ph.replace(/free/g, '')) && !RX.free.test(ph))) return;
+      var freeOne = group.filter(function (r) {
+        var h = norm(labelText(r) + ' ' + r.value);
+        return r !== picked && RX.free.test(h) && !RX.paid.test(h.replace(/free|\$ ?0(\.00)?\b|0 ?\$/g, ''));
+      })[0];
+      if (freeOne && act) { setChecked(freeOne, true); record('radio', freeOne); checkedSomething = true; }
+      return;
+    }
     var best = null;
     group.forEach(function (r) {
       var h = norm(labelText(r) + ' ' + r.value);
@@ -357,6 +394,55 @@
     if (best && act) { setChecked(best, true); record('radio', best); checkedSomething = true; }
   });
 
+  // ---------- 3b. cookie banners ----------
+  // A consent banner in front of the page can stop the real button working. Answer it, preferring
+  // "reject" / "necessary only". Only inside something that floats over the page (fixed, dialog) or
+  // is named like a consent box, so a portal's own "Decline" for its terms is never touched.
+  var REJECT_COOKIES = /^(reject|decline|refuse|deny)( all)?( cookies)?$|^(only|use) (necessary|essential)( cookies)?( only)?$|^(necessary|essential)( cookies)? only$|^continue without accepting$/;
+  var ACCEPT_COOKIES = /^(accept|allow|agree)( all)?( cookies)?$|^(ok|okay|got it|i understand|understood)$/;
+  function inConsentBox(el) {
+    for (var n = el.parentElement, i = 0; n && n.nodeType === 1 && i < 8; n = n.parentElement, i++) {
+      var named = norm((n.id || '') + ' ' + (typeof n.className === 'string' ? n.className : ''));
+      var cs = null;
+      try { cs = n.ownerDocument.defaultView.getComputedStyle(n); } catch (e) { }
+      var floats = (cs && (cs.position === 'fixed' || cs.position === 'sticky')) || n.tagName === 'DIALOG' ||
+                   n.getAttribute('role') === 'dialog' || n.getAttribute('aria-modal') === 'true';
+      if (/cookie|consent|gdpr|\bcmp\b|onetrust|cookiebot|didomi/.test(named)) return true;
+      if (floats) return /cookie|consent|gdpr/.test(norm(n.textContent || '').slice(0, 1500));
+    }
+    return false;
+  }
+  if (act) {
+    var consentBtns = all('button,a,[role=button],input[type=button],input[type=submit]').filter(function (el) {
+      return visible(el) && inConsentBox(el);
+    });
+    var consentPick = null;
+    [REJECT_COOKIES, ACCEPT_COOKIES].forEach(function (rx) {
+      consentBtns.forEach(function (el) {
+        if (!consentPick && rx.test(norm(el.innerText || el.textContent || el.value || ''))) consentPick = el;
+      });
+    });
+    if (consentPick) { record('click', consentPick, { consent: true }); consentPick.click(); }
+  }
+
+  // ---------- 3c. "scroll to the end of the terms" ----------
+  // Some portals keep the button disabled until the terms box (or the page) has been scrolled to the end.
+  if (act && all('button[disabled],input[type=submit][disabled],[aria-disabled=true]').some(visible)) {
+    all('div,section,article,textarea,pre,ul,ol,p,form,fieldset,main').forEach(function (el) {
+      if (el.scrollHeight <= el.clientHeight + 8) return;
+      var cs = null;
+      try { cs = el.ownerDocument.defaultView.getComputedStyle(el); } catch (e) { }
+      if (cs && !/auto|scroll/.test(cs.overflowY + ' ' + cs.overflow)) return;
+      el.scrollTop = el.scrollHeight;
+      el.dispatchEvent(new Event('scroll'));
+    });
+    try {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      window.dispatchEvent(new Event('scroll'));
+      document.dispatchEvent(new Event('scroll'));
+    } catch (e) { }
+  }
+
   // ---------- 4. choose what to press ----------
   var REGISTER = /register|registration|sign ?up|create (an |your )?account|new user|guest (access|login|registration)|registrieren|registrarse|registrate|inscri|iscriviti|cadastr|注册|登録|가입|регистрац/;
   var SOCIAL = /facebook|google|apple|twitter|linkedin|instagram|wechat|weixin|line|kakao|microsoft/;
@@ -367,12 +453,19 @@
                        'div[class*=btn],span[class*=btn],div[class*=button],span[class*=button]');
   // Frameworks like React add no attribute at all. Catch a short "Get online" style element that
   // looks pressable (pointer cursor or keyboard focusable) and isn't inside one we already have.
-  all('div,span,p,li,h1,h2,h3,h4,h5,img,label,section').forEach(function (el) {
+  // A pressable picture with no words at all (an arrow or WiFi icon) is kept aside as a last resort.
+  var bareTargets = [];
+  all('div,span,p,li,h1,h2,h3,h4,h5,img,svg,label,section').forEach(function (el) {
     if (clickables.some(function (c) { return c === el || c.contains(el) || el.contains(c); })) return;
     var t = norm((el.innerText || el.textContent || '') + ' ' + (el.alt || '') + ' ' + (el.getAttribute('aria-label') || ''));
-    if (!t || t.length > 40 || !STRONG.test(t)) return;
     var cs = null;
     try { cs = el.ownerDocument.defaultView.getComputedStyle(el); } catch (e) { }
+    if (!t && (el.tagName === 'IMG' || el.tagName.toLowerCase() === 'svg') && cs && cs.cursor === 'pointer' && visible(el)) {
+      var br = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+      if (!layoutWorks || (br && br.width >= 40 && br.height >= 40)) bareTargets.push(el);
+      return;
+    }
+    if (!t || t.length > 40 || !STRONG.test(t)) return;
     var pointer = cs && cs.cursor === 'pointer';
     var focusable = el.hasAttribute('tabindex') && el.getAttribute('tabindex') !== '-1';
     if (pointer || focusable) clickables.push(el);
@@ -430,9 +523,31 @@
     var forms = all('form');
     if (forms.length === 1) { target = forms[0]; how = 'submit'; }
   }
+  if (!target && !scored.some(function (c) { return c.s >= 2; }) && bareTargets.length === 1 && !passwordOnPage &&
+      avoid.indexOf(dkey(descriptor(bareTargets[0]))) < 0) {
+    target = bareTargets[0]; // the only thing on the page that looks pressable
+  }
+
+  // The best button is disabled: first try what a person would do to unlock it.
+  if (target && how === 'click' && (target.disabled || target.getAttribute('aria-disabled') === 'true')) {
+    var unlock = null, opener = null;
+    clickables.forEach(function (el) {
+      if (el === target || !visible(el) || el.disabled || avoid.indexOf(dkey(descriptor(el))) >= 0) return;
+      var t = norm((el.innerText || el.textContent || '') + ' ' + (el.value || '') + ' ' + (el.getAttribute('aria-label') || ''));
+      if (!t || t.length > 40 || HARD_NEG.test(t)) return;
+      var tag = el.tagName.toLowerCase(), href = tag === 'a' ? (el.getAttribute('href') || '') : '';
+      var leaves = href && !/^(#|javascript:)/i.test(href);
+      // "I agree" / "Accept" (often inside a terms dialog) is what enables the button.
+      if (!unlock && /\b(i )?(agree|accept)\b|acepto|j accepte|akzeptieren|同意|동의/.test(t) && !leaves) unlock = el;
+      // "Read the terms" that opens a dialog on this page.
+      if (!opener && /terms|conditions|policy|read|view/.test(t) && !leaves) opener = el;
+    });
+    if (unlock) target = unlock;
+    else if (opener) target = opener;
+  }
 
   // Blockers only matter if we can't move forward without them.
-  var hard = out.blockers.filter(function (b) { return b.kind === 'password' || b.kind === 'code' || b.kind === 'payment'; });
+  var hard = out.blockers.filter(function (b) { return b.kind === 'password' || b.kind === 'code' || b.kind === 'payment' || b.kind === 'captcha'; });
 
   // A password box with a "Register" link next to it: guest WiFi often lets you register with just an email.
   var onlyPassword = hard.length > 0 && hard.every(function (b) { return b.kind === 'password'; });
@@ -460,8 +575,10 @@
   }
   if (needsInfo.length) out.blockers.push({ kind: 'info', label: needsInfo.slice(0, 3).join(', ') });
   var mustStop = hard.length > 0 && !(target && STRONG.test(norm(target.innerText || target.value || '')) &&
-                                      !hard.some(function (b) { return b.kind === 'payment'; }));
+                                      !hard.some(function (b) { return b.kind === 'payment' || b.kind === 'captcha'; }));
   if (out.blockers.some(function (b) { return b.kind === 'terms'; })) mustStop = true; // user said don't accept terms
+  // A required box we have nothing for, in the form we'd submit: the browser won't send it, so ask.
+  if (target && needsEls.some(function (e) { return !target.form || !e.form || e.form === target.form || e.form === target; })) mustStop = true;
 
   // A "redirecting..." page that hasn't moved on by itself: go to the login address it names.
   if (!target && !mustStop && !out.success && (cfg.idle || 0) >= 1) {
@@ -482,5 +599,10 @@
     out.clickedKey = dkey(out.clicked);
   }
   out.mustStop = mustStop;
+  // Nothing to press yet on a page that says it's loading (or is nearly empty): ask for more patience.
+  if (!target && !out.follow && !mustStop && !out.success) {
+    var shown = norm((body && (body.innerText || body.textContent)) || '');
+    out.waiting = shown.length < 40 || /loading|please wait|one moment|just a moment|preparing|initiali[sz]ing|connecting|activat|being (set up|prepared)|almost there|cargando|chargement|wird geladen|caricamento|carregando|加载|載入|読み込み|로딩|загрузк/.test(shown.slice(0, 2000));
+  }
   return out;
 })

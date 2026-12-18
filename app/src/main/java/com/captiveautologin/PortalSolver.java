@@ -62,6 +62,7 @@ public final class PortalSolver {
 
     private static final int MAX_ACTIONS = 12;
     private static final int MAX_IDLE = 3;
+    private static final int MAX_IDLE_LOADING = 10; // a page that says "loading" gets about 25 s to show its button
     private static final long TIMEOUT_MS = 100_000;
     private static final long PROBE_EVERY_MS = 4_000;
     private static final long LOOKUP_WAIT_MS = 3_000;
@@ -257,14 +258,16 @@ public final class PortalSolver {
             store.saveRecipe(key, ssid, learned, auto ? "automatically" : "from you");
         }
         if (outcome == Outcome.NEEDS_USER && auto) {
-            FailureLog.record(ctx, portalKey, ssid, startUrl, detail, rounds, new ArrayList<>(pages.values()));
+            FailureLog.record(ctx, portalKey, ssid, startUrl, detail, rounds, new ArrayList<>(pages.values()),
+                    new ArrayList<>(requests), network, userAgent);
         } else if (outcome == Outcome.SUCCESS && !auto) {
             FailureLog.attachManualSteps(ctx, portalKey, learned);
         } else if (!auto && worthSaving()) {
             // Opened on screen and left without getting online: keep it for analysis too.
             String why = "opened on screen and closed before the network opened"
                     + (lastLoadError != null ? "; last error: " + lastLoadError : "");
-            FailureLog.record(ctx, portalKey, ssid, startUrl, why, rounds, new ArrayList<>(pages.values()));
+            FailureLog.record(ctx, portalKey, ssid, startUrl, why, rounds, new ArrayList<>(pages.values()),
+                    new ArrayList<>(requests), network, userAgent);
         }
         listener.onDone(outcome, detail);
     }
@@ -597,18 +600,67 @@ public final class PortalSolver {
     private final java.util.LinkedHashMap<String, JSONObject> pages = new java.util.LinkedHashMap<>();
     private final JSONArray rounds = new JSONArray();
     private static final int MAX_PAGES = 8;
-    private static final String CAPTURE_JS =
-            "(function(){var MAX=1500000;function ser(d){try{var h=d.documentElement.outerHTML;"
-            + "return '<!-- '+d.location.href+' -->\\n'+(h.length>MAX?h.slice(0,MAX)+'<!-- truncated -->':h)}catch(e){return ''}}"
-            + "var o={url:location.href,title:document.title,html:ser(document),frames:[]};"
-            + "var fr=document.querySelectorAll('iframe,frame');"
-            + "for(var i=0;i<fr.length&&i<5;i++){try{var s=ser(fr[i].contentDocument);o.frames.push(s||'<!-- empty frame -->')}"
-            + "catch(e){o.frames.push('<!-- cross-origin frame: '+(fr[i].src||'')+' -->')}}return o;})()";
+    private String captureJs, netlogJs;
+    private String captureJs() { if (captureJs == null) captureJs = readAsset(ctx, "capture.js"); return captureJs; }
+    private String netlogJs() { if (netlogJs == null) netlogJs = readAsset(ctx, "netlog.js"); return netlogJs; }
+
+    // Every request the page made, in order, so a failure report can include the page's own files.
+    private final List<JSONObject> requests = java.util.Collections.synchronizedList(new ArrayList<JSONObject>());
+    private static final int MAX_REQUESTS = 500;
+
+    private void logRequest(WebResourceRequest req) {
+        if (requests.size() >= MAX_REQUESTS) return;
+        try {
+            JSONObject o = new JSONObject().put("url", req.getUrl().toString())
+                    .put("method", req.getMethod() == null ? "GET" : req.getMethod())
+                    .put("mainFrame", req.isForMainFrame()).put("t", System.currentTimeMillis());
+            Map<String, String> h = req.getRequestHeaders();
+            if (h != null) for (Map.Entry<String, String> e : h.entrySet()) {
+                if (e.getKey().equalsIgnoreCase("accept")) o.put("accept", e.getValue());
+            }
+            requests.add(o);
+        } catch (JSONException ignored) { }
+    }
+
+    // One picture per page, when the WebView can draw (pages on screen always can; the hidden one may not).
+    private final Map<String, String> shots = new HashMap<>();
+
+    private void screenshot() {
+        if (web == null) return;
+        String u = web.getUrl();
+        if (u == null || shots.containsKey(u) || shots.size() >= MAX_PAGES * 2) return;
+        try {
+            int w = web.getWidth(), h = web.getHeight();
+            if (w <= 0 || h <= 0) return;
+            float scale = Math.min(1f, 720f / w);
+            Bitmap bm = Bitmap.createBitmap(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)), Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas cv = new android.graphics.Canvas(bm);
+            cv.scale(scale, scale);
+            web.draw(cv);
+            if (blank(bm)) { bm.recycle(); shots.put(u, ""); return; }
+            java.io.ByteArrayOutputStream os = new java.io.ByteArrayOutputStream();
+            bm.compress(Bitmap.CompressFormat.JPEG, 70, os);
+            bm.recycle();
+            shots.put(u, android.util.Base64.encodeToString(os.toByteArray(), android.util.Base64.NO_WRAP));
+        } catch (Throwable ignored) {
+            shots.put(u, "");
+        }
+    }
+
+    private static boolean blank(Bitmap bm) {
+        int first = bm.getPixel(0, 0);
+        for (int y = 0; y < 12; y++) for (int x = 0; x < 12; x++) {
+            if (bm.getPixel(x * (bm.getWidth() - 1) / 11, y * (bm.getHeight() - 1) / 11) != first) return false;
+        }
+        return true;
+    }
 
     private void runSolver(final boolean act) {
         if (done || web == null) return;
         // Snapshot the page before the solver touches it, then solve.
-        web.evaluateJavascript(CAPTURE_JS, new ValueCallback<String>() {
+        web.evaluateJavascript(netlogJs(), null);
+        screenshot();
+        web.evaluateJavascript(captureJs(), new ValueCallback<String>() {
             @Override public void onReceiveValue(String value) {
                 keepSnapshot(value);
                 runSolverNow(act);
@@ -622,6 +674,8 @@ public final class PortalSolver {
             if (!(o instanceof JSONObject)) return;
             JSONObject snap = (JSONObject) o;
             String url = snap.optString("url");
+            String shot = shots.get(url);
+            if (shot != null && !shot.isEmpty()) snap.put("screenshot", shot);
             pages.remove(url);
             pages.put(url, snap);
             while (pages.size() > MAX_PAGES) pages.remove(pages.keySet().iterator().next());
@@ -708,7 +762,10 @@ public final class PortalSolver {
         }
         if (r.optBoolean("success")) { probeNow(); analyzeSoon(4000); return; }
         idle++;
-        if (idle <= MAX_IDLE) analyzeSoon(2500); // page may still be building itself with JavaScript
+        // More patience on a page that says it's loading, or after we've already pressed something
+        // (a "thanks" page with nothing to press while the hotspot opens up).
+        int limit = r.optBoolean("waiting") || actions > 0 ? MAX_IDLE_LOADING : MAX_IDLE;
+        if (idle <= limit) analyzeSoon(2500); // page may still be building itself with JavaScript
         else stop(Outcome.NEEDS_USER, lastBlocker != null ? lastBlocker : "couldn't find a button to press");
     }
 
@@ -776,6 +833,7 @@ public final class PortalSolver {
                 case "password": text = "it asks for a password"; break;
                 case "code": text = "it asks for a code or voucher" + (label.isEmpty() ? "" : " (" + label + ")"); break;
                 case "payment": text = "it asks for payment"; break;
+                case "captcha": text = "it asks a question only you can answer" + (label.isEmpty() ? "" : " (" + label + ")"); break;
                 case "terms": text = "it has a terms box it couldn't tick"; break;
                 case "info": text = "it asks for: " + label; break;
                 default: text = kind;
@@ -821,9 +879,11 @@ public final class PortalSolver {
         @Override public void onPageFinished(WebView view, String url) {
             if (done) return;
             navArrived();
+            view.evaluateJavascript(netlogJs(), null);
             if (!auto) {
                 // Keep a copy of each page shown on screen, so a session that ends without success can be saved.
-                view.evaluateJavascript(CAPTURE_JS, new ValueCallback<String>() {
+                screenshot();
+                view.evaluateJavascript(captureJs(), new ValueCallback<String>() {
                     @Override public void onReceiveValue(String value) { if (!done) keepSnapshot(value); }
                 });
             }
@@ -850,6 +910,7 @@ public final class PortalSolver {
         }
 
         @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+            if (req.getUrl() != null && !done) logRequest(req);
             if (!direct || done || req.getUrl() == null) return null;
             String scheme = req.getUrl().getScheme();
             if (scheme == null) return null;

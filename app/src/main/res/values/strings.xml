@@ -150,6 +150,8 @@
     <string name="ch_activity">Signing in</string>
     <!-- Live Update chip in the status bar on Android 16+. Keep it short: the chip is narrow. -->
     <string name="signing_in_chip">Logging in</string>
+    <!-- Drawn as the status bar icon while signing in: two very short lines. -->
+    <string name="signing_in_icon">LOG\nIN</string>
     <string name="signing_in_title">Signing in to %1$s for you…</string>
     <string name="row_watch_notif">Watching notification</string>
     <string name="row_chip">Status bar chip</string>

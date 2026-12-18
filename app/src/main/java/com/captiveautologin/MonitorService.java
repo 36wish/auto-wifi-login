@@ -27,11 +27,15 @@ public final class MonitorService extends Service {
     public static final String ACTION_CHECK_NOW = "com.captiveautologin.CHECK_NOW";
     private static final long RETRY_COOLDOWN_MS = 10 * 60_000;
     private static final long UNVALIDATED_GRACE_MS = 8_000;
+    // After signing in, look again now and then: many portals end the session after a while
+    // (30 minutes, an hour, a day) and Android doesn't always notice.
+    private static final long[] RECHECK_MS = {60_000, 3 * 60_000, 10 * 60_000, 30 * 60_000};
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService bg = Executors.newSingleThreadExecutor();
     private final Map<Network, Long> lastAttempt = new HashMap<>();
     private final Map<Network, Runnable> pendingChecks = new HashMap<>();
+    private final Map<Network, Runnable> rechecks = new HashMap<>();
     private ConnectivityManager cm;
     private Store store;
     private PortalSolver solver;
@@ -60,6 +64,7 @@ public final class MonitorService extends Service {
                 .build();
         cm.registerNetworkCallback(req, callback);
         store.log("Watching WiFi");
+        warmUpWebView();
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -87,6 +92,45 @@ public final class MonitorService extends Service {
 
     @Override public IBinder onBind(Intent intent) { return null; }
 
+    /**
+     * Loading the WebView engine the first time can take seconds on a slow phone. Done when a login
+     * page turns up, it blocks the main thread and Android shows "isn't responding". Load it now on a
+     * spare thread instead (getDefaultUserAgent may be called from any thread and loads the engine).
+     */
+    private void warmUpWebView() {
+        final Context app = getApplicationContext();
+        Thread t = new Thread(new Runnable() {
+            @Override public void run() {
+                try { android.webkit.WebSettings.getDefaultUserAgent(app); } catch (Throwable ignored) { }
+            }
+        }, "webview-warmup");
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
+    }
+
+    /** Check the network again after a sign-in, at growing intervals, to catch a session that ran out. */
+    private void scheduleRecheck(final Network network, final int step) {
+        cancelRecheck(network);
+        Runnable r = new Runnable() {
+            @Override public void run() {
+                rechecks.remove(network);
+                if (cm.getNetworkCapabilities(network) == null) return; // gone
+                lastAttempt.remove(network);
+                recheckStep.put(network, step + 1);
+                checkByProbe(network, false);
+            }
+        };
+        rechecks.put(network, r);
+        main.postDelayed(r, RECHECK_MS[Math.min(step, RECHECK_MS.length - 1)]);
+    }
+
+    private final Map<Network, Integer> recheckStep = new HashMap<>();
+
+    private void cancelRecheck(Network network) {
+        Runnable r = rechecks.remove(network);
+        if (r != null) main.removeCallbacks(r);
+    }
+
     // ------------------------------------------------------------------ network events (main thread)
 
     private final ConnectivityManager.NetworkCallback callback = new ConnectivityManager.NetworkCallback() {
@@ -99,6 +143,8 @@ public final class MonitorService extends Service {
                 @Override public void run() {
                     Runnable r = pendingChecks.remove(network);
                     if (r != null) main.removeCallbacks(r);
+                    cancelRecheck(network);
+                    recheckStep.remove(network);
                     lastAttempt.remove(network);
                     if (network.equals(solving) && solver != null) {
                         solver.stop(PortalSolver.Outcome.ABORTED, "WiFi disconnected");
@@ -158,8 +204,12 @@ public final class MonitorService extends Service {
         String name = ssid.isEmpty() ? "WiFi" : ssid;
         store.log("Probe " + name + ": " + r);
         if (r.state == PortalDetector.State.ONLINE) {
+            // Still online after an earlier sign-in: look again later.
+            Integer step = recheckStep.get(network);
+            if (step != null) scheduleRecheck(network, step);
             return;
         }
+        if (recheckStep.containsKey(network)) store.log("The session on " + name + " ended; signing in again");
         if (r.state == PortalDetector.State.NO_NETWORK) {
             NetworkCapabilities nc = cm.getNetworkCapabilities(network);
             if (nc == null || !nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)) {
@@ -189,6 +239,8 @@ public final class MonitorService extends Service {
                 switch (outcome) {
                     case SUCCESS:
                         store.log("Signed in to " + name);
+                        recheckStep.put(network, 0);
+                        scheduleRecheck(network, 0);
                         if (store.notifySuccess()) Notifier.success(MonitorService.this, name);
                         Notifier.update(MonitorService.this, getString(R.string.watching_online));
                         break;

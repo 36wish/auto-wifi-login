@@ -559,15 +559,20 @@ static void sendFile(const char *path) {
   f.close();
 }
 
+// Each mode has its own host name (the DNS answers every name with the ESP32), so the app's
+// per-portal memory never carries over from one mode to another.
+static String portalHost() { return "m" + String(mode) + ".portal.test"; }
+
 static String replayStart() {
+  String h = "http://" + portalHost();
   switch (mode) {
-    case 14: return "http://192.168.4.1/aruba/login?capture=x";
-    case 15: return "http://192.168.4.1/coova/coova.html?loginurl=http%3a%2f%2f192.168.4.1%2fwp%2f%3fres%3dnotyet%26uamip%3d192.168.4.1%26challenge%3d561249ec%26userurl%3dhttp%253a%252f%252fconnectivitycheck.gstatic.com%252fgenerate_204";
-    case 16: return "http://192.168.4.1/guest/s/8j8cs9dl/?ap=00:00:00:00:00:00&ec=x";
-    case 17: return "http://192.168.4.1/index";
-    case 18: return "http://192.168.4.1/kiwi/";
+    case 14: return h + "/aruba/login?capture=x";
+    case 15: return h + "/coova/coova.html?loginurl=http%3a%2f%2f" + portalHost() + "%2fwp%2f%3fres%3dnotyet%26uamip%3d192.168.4.1%26challenge%3d561249ec%26userurl%3dhttp%253a%252f%252fconnectivitycheck.gstatic.com%252fgenerate_204";
+    case 16: return h + "/guest/s/8j8cs9dl/?ap=00:00:00:00:00:00&ec=x";
+    case 17: return h + "/index";
+    case 18: return h + "/kiwi/";
   }
-  return "http://192.168.4.1/portal";
+  return h + "/portal";
 }
 
 static void setupReplays() {
