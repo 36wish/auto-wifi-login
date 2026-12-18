@@ -157,6 +157,42 @@
         <ImageView style="@style/RowChevron" />
     </LinearLayout>
 
+    <LinearLayout
+        android:id="@+id/debug_section"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <View style="@style/Divider" android:layout_marginTop="8dp" />
+
+        <TextView
+            style="@style/SectionHeader"
+            android:text="@string/h_debug" />
+
+        <LinearLayout
+            android:id="@+id/row_lab"
+            style="@style/Row">
+
+            <ImageView
+                style="@style/RowIcon"
+                android:src="@drawable/ic_bell" />
+
+            <LinearLayout style="@style/RowText">
+
+                <TextView
+                    style="@style/RowTitle"
+                    android:text="@string/row_lab" />
+
+                <TextView
+                    style="@style/RowSub"
+                    android:text="@string/row_lab_sub" />
+            </LinearLayout>
+
+            <ImageView style="@style/RowChevron" />
+        </LinearLayout>
+    </LinearLayout>
+
     <View style="@style/Divider" android:layout_marginTop="8dp" />
 
     <TextView

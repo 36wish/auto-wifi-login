@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Debug mode only: the Chip lab's "now playing" tests can run as a media playback service. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Android 16+: lets the signing in notification show as a status bar chip (Live Update). -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
@@ -21,6 +23,12 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="true">
+
+        <!-- Samsung One UI 7+: says the app's notifications may carry android.ongoingActivityNoti.* extras
+             (used only by a Chip lab test). -->
+        <meta-data
+            android:name="com.samsung.android.support.ongoing_activity"
+            android:value="true" />
 
         <activity
             android:name=".MainActivity"
@@ -43,6 +51,14 @@
             android:exported="false"
             android:label="@string/title_log" />
 
+        <!-- Debug mode: tries different ways of getting a status bar chip. -->
+        <activity
+            android:name=".ChipLabActivity"
+            android:exported="false"
+            android:label="@string/title_lab"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Visible login page. Also offered for the system's "Sign in to network" action. -->
         <activity
             android:name=".PortalActivity"
@@ -63,6 +79,15 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Watches WiFi connections and signs in to captive portal login pages" />
+        </service>
+
+        <service
+            android:name=".ChipLabService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse|mediaPlayback">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Debug mode: posts test notifications to check which ones show as a status bar chip" />
         </service>
 
         <receiver

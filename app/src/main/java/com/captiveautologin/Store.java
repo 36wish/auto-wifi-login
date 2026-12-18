@@ -284,6 +284,25 @@ public final class Store {
     public boolean flag(String name) { return p.getBoolean("flag_" + name, false); }
     public void setFlag(String name) { p.edit().putBoolean("flag_" + name, true).apply(); }
 
+    // ---- debug mode and the status bar chip lab ----
+    /** Turned on by tapping Version seven times in Settings. Shows the Chip lab. */
+    public boolean debugMode() { return p.getBoolean("debugMode", false); }
+    public void setDebugMode(boolean v) { p.edit().putBoolean("debugMode", v).apply(); }
+
+    /** The recipe the real "Logging in" notification uses, or null for the app's default. */
+    ChipRecipe chipRecipe() { return ChipRecipe.fromJson(p.getString("chipRecipe", "")); }
+
+    void setChipRecipe(ChipRecipe r) {
+        if (r == null) p.edit().remove("chipRecipe").apply();
+        else p.edit().putString("chipRecipe", r.toJson().toString()).apply();
+    }
+
+    /** The Chip lab's own options (custom recipe, delivery switches). */
+    boolean labBool(String key, boolean def) { return p.getBoolean("lab_" + key, def); }
+    void setLabBool(String key, boolean v) { p.edit().putBoolean("lab_" + key, v).apply(); }
+    String labString(String key) { return p.getString("lab_" + key, ""); }
+    void setLabString(String key, String v) { p.edit().putString("lab_" + key, v).apply(); }
+
     // ---- log ----
     public synchronized void log(String msg) {
         android.util.Log.i("CaptiveAutologin", msg);

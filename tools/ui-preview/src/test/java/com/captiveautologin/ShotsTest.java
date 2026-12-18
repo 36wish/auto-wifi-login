@@ -18,6 +18,19 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowLooper;
+import org.robolectric.android.controller.ServiceController;
+
+import android.app.NotificationManager;
+import android.service.notification.StatusBarNotification;
+import android.os.Looper;
+import java.time.Duration;
+import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -90,6 +103,81 @@ public class ShotsTest {
         ActivityController<PortalActivity> p = Robolectric.buildActivity(PortalActivity.class).setup();
         shot(p.get(), "light-7-portal");
         p.pause().stop().destroy();
+    }
+
+    /** Draws a view at its full height, for long scrolling pages. */
+    void shotFull(View v, String name) throws Exception {
+        ShadowLooper.idleMainLooper();
+        int w = 800 - 64;
+        v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int h = v.getMeasuredHeight();
+        v.layout(0, 0, w, h);
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        b.eraseColor(v.getContext().getColor(R.color.md_surface));
+        v.draw(new Canvas(b));
+        OUT.mkdirs();
+        try (FileOutputStream o = new FileOutputStream(new File(OUT, name + ".png"))) {
+            b.compress(Bitmap.CompressFormat.PNG, 100, o);
+        }
+    }
+
+    /** Every Chip lab test posts without an error, then the lab screen and Settings with debug mode on. */
+    @Test public void chipLab() throws Exception {
+        seed(true);
+        Context c = RuntimeEnvironment.getApplication();
+        new Store(c).setDebugMode(true);
+        List<ChipRecipe> presets = ChipRecipe.presets();
+        ServiceController<ChipLabService> sc = Robolectric.buildService(ChipLabService.class,
+                ChipLabService.intent(c, presets, true, 5, 0)).create().startCommand(0, 1);
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        for (int i = 0; i < presets.size(); i++) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(i == 0 ? 1600 : 7000));
+            boolean posted = false;
+            for (StatusBarNotification sbn : nm.getActiveNotifications()) if (sbn.getId() == ChipLabService.ID_TEST) posted = true;
+            assertTrue("test " + presets.get(i).id + " posted", posted);
+        }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10));
+        JSONArray results = ChipLab.results(c);
+        assertEquals(presets.size(), results.length());
+        for (int i = 0; i < results.length(); i++) {
+            JSONObject o = results.getJSONObject(i);
+            assertFalse(o.optString("id") + ": " + o.optString("error"), o.has("error"));
+            System.out.println(o.optString("id") + " notes=" + o.optJSONArray("notes") + " checks=" + o.optJSONObject("checks"));
+        }
+        ChipLab.setVerdict(c, results.getJSONObject(results.length() - 1).getLong("key"), "chip in status bar");
+        sc.destroy();
+        System.out.println(ChipLab.report(c));
+
+        ActivityController<ChipLabActivity> lab = Robolectric.buildActivity(ChipLabActivity.class).setup();
+        shot(lab.get(), "light-8-chiplab");
+        shotFull(lab.get().findViewById(R.id.lab_content), "light-9-chiplab-full");
+        lab.pause().stop().destroy();
+
+        ActivityController<MainActivity> ac = Robolectric.buildActivity(MainActivity.class).setup();
+        LinearLayout nav = ac.get().findViewById(R.id.nav);
+        nav.getChildAt(3).performClick();
+        shot(ac.get(), "light-10-settings-debug");
+        ac.pause().stop().destroy();
+    }
+
+    /** The real Logging in notification follows the recipe picked in the Chip lab, and goes away again. */
+    @Test public void loggingInRecipe() throws Exception {
+        Context c = RuntimeEnvironment.getApplication();
+        Notifier.createChannels(c);
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        for (String id : new String[]{"B", "E", "F"}) {
+            new Store(c).setChipRecipe(ChipRecipe.preset(id));
+            Notifier.signingIn(c, "Test WiFi");
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(2500));
+            StatusBarNotification found = null;
+            for (StatusBarNotification sbn : nm.getActiveNotifications()) if (sbn.getId() == Notifier.ID_ACTIVITY) found = sbn;
+            assertTrue(id + " posted", found != null);
+            System.out.println(id + ": " + found.getNotification().extras.getString("android.title") + " / " + Notifier.chipState);
+            Notifier.cancelSigningIn(c);
+            for (StatusBarNotification sbn : nm.getActiveNotifications()) assertFalse(id + " cancelled", sbn.getId() == Notifier.ID_ACTIVITY);
+        }
+        new Store(c).setChipRecipe(null);
     }
 
     @Config(qualifiers = "+night")

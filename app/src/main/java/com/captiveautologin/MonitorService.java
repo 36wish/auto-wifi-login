@@ -85,7 +85,7 @@ public final class MonitorService extends Service {
         if (solver != null) solver.stop(PortalSolver.Outcome.ABORTED, "service stopped");
         main.removeCallbacksAndMessages(null);
         bg.shutdownNow();
-        Notifier.cancelSigningIn(this);
+        Notifier.cancelSigningIn(this, false);
         store.log("Stopped watching WiFi");
         super.onDestroy();
     }

@@ -527,12 +527,36 @@ public final class MainActivity extends Activity {
         try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
         catch (PackageManager.NameNotFoundException ignored) { }
         ((TextView) findViewById(R.id.sub_version)).setText(version);
-        findViewById(R.id.row_version).setClickable(false);
-        findViewById(R.id.row_version).setBackground(null);
+        // Tapping Version seven times turns on debug mode, which shows the status bar chip lab.
+        Ui.click(findViewById(R.id.row_version), new Runnable() {
+            private int taps;
+            private long last;
+            @Override public void run() {
+                long now = android.os.SystemClock.uptimeMillis();
+                if (now - last > 1500) taps = 0;
+                last = now;
+                if (store.debugMode()) { toast(R.string.debug_on); return; }
+                taps++;
+                if (taps >= 7) {
+                    taps = 0;
+                    store.setDebugMode(true);
+                    toast(R.string.debug_on);
+                    refreshSettings();
+                } else if (taps >= 4) {
+                    Toast.makeText(MainActivity.this, getString(R.string.debug_taps, 7 - taps), Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+        Ui.click(findViewById(R.id.row_lab), new Runnable() {
+            @Override public void run() { openLab(); }
+        });
     }
+
+    private void openLab() { startActivity(new Intent(this, ChipLabActivity.class)); }
 
     private void refreshSettings() {
         swNotify.setChecked(store.notifySuccess());
+        findViewById(R.id.debug_section).setVisibility(store.debugMode() ? View.VISIBLE : View.GONE);
         if (Build.VERSION.SDK_INT >= 36) {
             Boolean chip = Notifier.canPostChip(this);
             ((TextView) findViewById(R.id.row_chip_sub)).setText(

@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug mode: the status bar chip lab. -->
+<resources>
+    <string name="title_lab">Status bar chip lab</string>
+    <string name="h_debug">Debug</string>
+    <string name="row_lab">Status bar chip lab</string>
+    <string name="row_lab_sub">Try different ways of getting a chip in the status bar</string>
+    <string name="debug_on">Debug mode is on. The Chip lab is in Settings.</string>
+    <string name="debug_off">Debug mode is off</string>
+    <string name="debug_taps">%1$d more taps to turn on debug mode</string>
+
+    <string name="lab_intro">Each test posts a notification made a different way. Start one, look at the status bar on the home screen (phones may hide an app\'s chip while the app is open), then come back and say what you saw. Copy the report at the bottom to share the results.</string>
+    <string name="lab_h_phone">This phone</string>
+    <string name="lab_check_notifications">Notifications allowed</string>
+    <string name="lab_check_live_updates">Live Updates allowed for this app</string>
+    <string name="lab_check_permission">Promoted notifications permission</string>
+    <string name="lab_check_battery">Battery unrestricted</string>
+    <string name="lab_needs_16">needs Android 16</string>
+    <string name="lab_yes">yes</string>
+    <string name="lab_no">no</string>
+    <string name="lab_open_live">Live notifications for this app</string>
+    <string name="lab_open_app_notifs">This app\'s notifications</string>
+    <string name="lab_open_dev">Developer options</string>
+    <string name="lab_open_nowbar">Lock screen and Now bar</string>
+    <string name="lab_dev_hint">Developer options are hidden. Open Settings, About phone, Software information, and tap Build number 7 times.</string>
+    <string name="lab_nowbar_hint">Look for Lock screen and AOD, then Now bar</string>
+    <string name="lab_open">Open</string>
+
+    <string name="lab_running">Running: %1$s</string>
+    <string name="lab_running_all">every quick test in turn</string>
+    <string name="lab_cycle_step">%1$d of %2$d:</string>
+    <!-- Chip text in "run all" mode. Under 7 characters so the whole text fits in a chip. -->
+    <string name="lab_cycle_chip">Test %1$s</string>
+    <string name="lab_test_title">Test %1$s: %2$s</string>
+    <string name="lab_media_artist">Chip lab test %1$s</string>
+    <string name="lab_hold_title">Chip lab test running</string>
+    <string name="lab_stop">Stop</string>
+    <string name="lab_channel">Chip lab tests (%1$s)</string>
+
+    <string name="lab_ask">What did test %1$s show? %2$s</string>
+    <string name="lab_marked">Test %1$s: %2$s</string>
+    <string name="lab_saw_chip">Chip in status bar</string>
+    <string name="lab_saw_nowbar">Now Bar only</string>
+    <string name="lab_saw_icon">Icon only</string>
+    <string name="lab_saw_nothing">Nothing</string>
+    <string name="lab_use_this">Use %1$s for the Logging in chip</string>
+    <string name="lab_use_done">The Logging in chip now uses %1$s</string>
+
+    <string name="lab_h_quick">Quick tests</string>
+    <string name="lab_quick_help">Tap a test to run it. Touch and hold to change it below.</string>
+    <string name="lab_run_all">Run all %1$d, %2$d s each</string>
+
+    <string name="lab_h_delivery">When a test starts</string>
+    <string name="lab_go_home">Go to the home screen</string>
+    <string name="lab_wait">Wait 3 seconds before posting</string>
+
+    <string name="lab_h_custom">Custom test</string>
+    <string name="lab_custom_help">Change one thing at a time to find out what matters on this phone.</string>
+    <string name="lab_custom_label">Custom</string>
+    <string name="lab_custom_from">Custom, from %1$s</string>
+    <string name="lab_loaded">Loaded %1$s into the custom test</string>
+    <string name="lab_from">Start from</string>
+    <string name="lab_from_pick">Choose a quick test…</string>
+    <string name="lab_text">Chip text</string>
+    <string name="lab_style">Style</string>
+    <string name="lab_style_none">Plain</string>
+    <string name="lab_style_bigtext">Big text</string>
+    <string name="lab_style_bar">Progress bar (indeterminate)</string>
+    <string name="lab_style_progress">ProgressStyle (Android 16)</string>
+    <string name="lab_style_media">Now playing (media session)</string>
+    <string name="lab_style_call">Ongoing call (Android 12)</string>
+    <string name="lab_chip">Chip shows</string>
+    <string name="lab_chip_text">Chip text (setShortCriticalText)</string>
+    <string name="lab_chip_up">Timer counting up</string>
+    <string name="lab_chip_down">Timer counting down</string>
+    <string name="lab_chip_when">Time left (when in the future)</string>
+    <string name="lab_chip_none">Nothing, icon only</string>
+    <string name="lab_importance">Channel importance</string>
+    <string name="lab_category">Category</string>
+    <string name="lab_none">none</string>
+    <string name="lab_fgs">Foreground service notification</string>
+    <string name="lab_fgs_none">No, a separate notification</string>
+    <string name="lab_fgs_special">Yes, special use type</string>
+    <string name="lab_fgs_media">Yes, media playback type</string>
+    <string name="lab_length">Length</string>
+    <string name="lab_seconds">%1$d seconds</string>
+    <string name="lab_h_flags">Switches</string>
+    <string name="lab_promote">Ask for a Live Update (promoted ongoing)</string>
+    <string name="lab_samsung_auto">Samsung automation extra (One UI 8.5+)</string>
+    <string name="lab_samsung_legacy">Samsung One UI 7 live notification extras</string>
+    <string name="lab_ongoing">Ongoing</string>
+    <string name="lab_group">Own group</string>
+    <string name="lab_text_icon">LOG IN text as status bar icon</string>
+    <string name="lab_colorized">Colorized (stops Live Updates)</string>
+    <string name="lab_tick">Post again every second with a countdown</string>
+    <string name="lab_h_media">Now playing only</string>
+    <string name="lab_media_state">Playback state</string>
+    <string name="lab_state_playing">Playing</string>
+    <string name="lab_state_paused">Paused</string>
+    <string name="lab_state_buffering">Buffering</string>
+    <string name="lab_silent_audio">Play silent audio</string>
+    <string name="lab_focus">Take audio focus (other music gets quieter)</string>
+    <string name="lab_run_custom">Run</string>
+    <string name="lab_use_custom">Use for Logging in</string>
+    <string name="lab_started">Test starts in a moment. Look at the status bar.</string>
+    <string name="lab_started_home">Look at the status bar, then come back here</string>
+
+    <string name="lab_h_in_use">Logging in chip</string>
+    <string name="lab_in_use_default">Uses the app\'s default: a Live Update like test A.</string>
+    <string name="lab_in_use">Uses %1$s\n%2$s</string>
+    <string name="lab_try_in_use">Try it</string>
+    <string name="lab_reset">Back to default</string>
+    <string name="lab_reset_done">The Logging in chip uses the app\'s default again</string>
+
+    <string name="lab_h_results">Results</string>
+    <string name="lab_copy">Copy</string>
+    <string name="lab_share">Share</string>
+    <string name="lab_clear">Clear</string>
+    <string name="lab_copied">Report copied</string>
+    <string name="lab_report_name">Chip lab report</string>
+    <string name="lab_no_results">No tests run yet</string>
+    <string name="lab_not_marked">Not marked yet. Tap to say what you saw.</string>
+    <string name="lab_saw">You saw: %1$s</string>
+    <string name="lab_mark_as">Saw: %1$s</string>
+    <string name="lab_run_again">Run again</string>
+    <string name="lab_error">Error: %1$s</string>
+
+    <string name="lab_h_checklist">Galaxy phone settings (One UI 8.5 and 9)</string>
+    <string name="lab_checklist">1. Live notifications for this app: on. The first link above opens it (Settings, Notifications, App notifications, WiFi Autologin). Android calls it Live updates. A One UI update can turn it off again.\n\n2. Developer options, Live notifications for all apps: on. Without it One UI shows Live Updates only from apps Samsung has approved. To show Developer options, open Settings, About phone, Software information and tap Build number 7 times.\n\n3. Lock screen and AOD, Now bar: on, with Media player on for the Now playing tests. The Now bar needs a screen lock.\n\n4. Notifications, Lock screen notifications: on.\n\n5. Apps, WiFi Autologin, Battery: Unrestricted.\n\n6. Notifications, Status bar, Show notification icons: All, so the LOG IN icon has room.\n\n7. Look with the phone unlocked and the app closed.</string>
+    <string name="lab_debug_off">Turn off debug mode</string>
+</resources>

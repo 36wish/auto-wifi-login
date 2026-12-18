@@ -15,6 +15,7 @@ Four pages behind a bottom navigation bar, in a Material 3 style with light and 
 - **Details:** what login forms may ask for. The Email section has a Fixed email / Random email picker:
   Fixed uses one address you type, Random makes up addresses on your own domain. Saved as you type.
 - **Settings:** notifications, hiding the watching notification, background running, WiFi names, the activity log and version.
+  Tapping Version seven times turns on debug mode, which adds the **Status bar chip lab** (see below).
 
 Longer explanations live on a separate How it works page, opened from the help button or a Learn more link.
 
@@ -63,6 +64,17 @@ you can pick it as the login handler.
 ### Private DNS and login pages
 
 With Private DNS set to a provider name (Settings > Network > Private DNS), Android sends every name lookup to that provider. A WiFi with a login page blocks it, so pages fail with "name not resolved". Android's own login screen avoids this with a system-only copy of the network. Apps can't use that, so when the app sees a lookup fail it switches to `Net.java`: it asks the WiFi's own DNS servers itself, connects over the WiFi only, and hands each response to the WebView. Certificates are still checked normally. Because Android never shows an app what a POST sends, `assets/direct.js` turns form posts, `XMLHttpRequest` and `fetch` posts into requests the app can see, and the app sends the real POST.
+
+## Debug mode: status bar chip lab
+
+Samsung phones add their own rules on top of Android 16's Live Updates, so the "Logging in" chip often
+doesn't show there. The Chip lab (Settings, tap Version seven times) posts test notifications made in
+different ways: a plain Live Update, Live Updates with Samsung's `ongoingActivityNoti` extras, a countdown,
+`ProgressStyle`, a "now playing" media session (with or without silent audio), an ongoing call, and a control.
+You run one, look at the status bar from the home screen, and mark what you saw; the lab records what Android
+did with each (promotable, promoted, foreground service, grouping, channel importance) and copies everything as a
+text report. The recipe that works can be made the one the real "Logging in" notification uses.
+`docs/status-bar-chip.md` lists the Galaxy settings involved and what is known about One UI 8.5 and 9.
 
 ## Install the ready-made APK
 
@@ -132,7 +144,7 @@ inflation errors and shows light and dark mode without a phone.
 - Login pages change; if a remembered recipe stops working, the app falls back to its normal
   guessing, and "Forget all networks" clears memory.
 - The app always agrees to each network's terms for you; this can't be turned off.
-- Android requires a notification while the app watches in the background. It sits in a minimised, silent channel, and you can turn that channel off from Settings > Watching notification without stopping the app. A separate "Signing in" channel shows only while a login page is being worked on. On Android 16 and newer it also asks to appear as a Live Update, a small "Logging in" chip in the status bar; Settings > Status bar chip opens the system switch for it, and the activity log records whether Android showed it.
+- Android requires a notification while the app watches in the background. It sits in a minimised, silent channel, and you can turn that channel off from Settings > Watching notification without stopping the app. A separate "Signing in" channel shows only while a login page is being worked on. On Android 16 and newer it also asks to appear as a Live Update, a small "Logging in" chip in the status bar; Settings > Status bar chip opens the system switch for it, and the activity log records whether Android showed it. Samsung phones need more for the chip: see `docs/status-bar-chip.md` and the Chip lab in debug mode.
 
 ## Credits
 

@@ -4,6 +4,7 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Network;
@@ -47,7 +48,11 @@ final class Notifier {
         nm.createNotificationChannel(new NotificationChannel(CH_NEEDS_YOU, c.getString(R.string.ch_needs_you), NotificationManager.IMPORTANCE_HIGH));
     }
 
+    /** The watcher's last text, to put it back after the Logging in notification borrowed the service. */
+    private static volatile String lastWatchText;
+
     static Notification watching(Context c, String text) {
+        lastWatchText = text;
         PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder b = new Notification.Builder(c, CH_WATCH)
@@ -71,6 +76,8 @@ final class Notifier {
     static void signingIn(Context c, String name) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm == null) return;
+        ChipRecipe recipe = new Store(c).chipRecipe();
+        if (recipe != null) { signingIn(c, name, recipe); return; }
         PendingIntent open = PendingIntent.getActivity(c, 2, new Intent(c, MainActivity.class),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder b = new Notification.Builder(c, CH_ACTIVITY)
@@ -182,30 +189,106 @@ final class Notifier {
     }
 
     private static void checkChipSoon(final Context c, final Notification n) {
-        if (Build.VERSION.SDK_INT < 36) return;
-        String promotable = "?";
-        try { promotable = String.valueOf(Notification.class.getMethod("hasPromotableCharacteristics").invoke(n)); }
-        catch (Throwable ignored) { }
-        final String p = promotable;
+        if (Build.VERSION.SDK_INT < 36 && new Store(c).chipRecipe() == null) return;
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
             @Override public void run() {
-                String promoted = "?";
-                try {
-                    int flag = Notification.class.getField("FLAG_PROMOTED_ONGOING").getInt(null);
-                    NotificationManager nm = c.getSystemService(NotificationManager.class);
-                    for (android.service.notification.StatusBarNotification sbn : nm.getActiveNotifications()) {
-                        if (sbn.getId() == ID_ACTIVITY) promoted = String.valueOf((sbn.getNotification().flags & flag) != 0);
-                    }
-                } catch (Throwable ignored) { }
-                chipState = "promotable=" + p + ", allowed=" + canPostChip(c) + ", promoted=" + promoted;
+                ChipRecipe r = new Store(c).chipRecipe();
+                chipState = (r == null ? "" : "recipe " + r.id + ", ") + ChipLab.describe(ChipLab.inspect(c, ID_ACTIVITY, n));
                 new Store(c).log("Status bar chip: " + chipState);
             }
         }, 1500);
     }
 
-    static void cancelSigningIn(Context c) {
+    // ---------------------------------------------------------------- a recipe chosen in the Chip lab
+
+    private static final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static Runnable ticker;
+    /** True while the Logging in notification is the watcher service's own notification. */
+    private static volatile boolean borrowedService;
+
+    /**
+     * The Logging in notification built from the recipe picked in the Chip lab (Settings, Version
+     * tapped seven times). Media recipes start a "now playing" session for as long as it shows, and
+     * foreground service recipes swap it in as the watcher service's notification.
+     */
+    static void signingIn(final Context c, final String name, final ChipRecipe r) {
+        final NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (nm == null) return;
+        stopTicker();
+        final boolean media = r.style == ChipRecipe.STYLE_MEDIA;
+        final String chip = r.text.isEmpty() ? c.getString(R.string.signing_in_chip) : r.text;
+        final ChipLab.Content k = new ChipLab.Content();
+        k.channel = r.importance == NotificationManager.IMPORTANCE_DEFAULT ? CH_ACTIVITY : ChipLab.channel(c, r.importance);
+        k.chipText = chip;
+        k.iconText = c.getString(R.string.signing_in_icon);
+        k.group = "signing_in";
+        k.start = System.currentTimeMillis();
+        k.end = k.start + 10 * 60_000;
+        k.open = PendingIntent.getActivity(c, 2, new Intent(c, MainActivity.class),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        if (r.style == ChipRecipe.STYLE_CALL) { k.stop = k.open; k.stopLabel = c.getString(R.string.lab_open); }
+        final String baseTitle = media ? chip : c.getString(R.string.signing_in_title, name);
+        k.title = baseTitle;
+        k.body = media ? name : null;
+        if (media) {
+            k.media = ChipLab.REAL_MEDIA.start(c, r, k.title, name, k.end - k.start, 0, null);
+        }
+        Notification n = ChipLab.build(c, r, k);
+        boolean asService = (r.fgs != ChipRecipe.FGS_NONE || r.style == ChipRecipe.STYLE_CALL) && c instanceof Service;
+        try {
+            if (asService) {
+                ((Service) c).startForeground(ID_ACTIVITY, n);
+                borrowedService = true;
+            } else {
+                nm.notify(ID_ACTIVITY, n);
+            }
+        } catch (RuntimeException e) {
+            new Store(c).log("Logging in notification (" + r.id + ") failed: " + e);
+            if (asService) try { nm.notify(ID_ACTIVITY, n); } catch (RuntimeException ignored) { }
+        }
+        checkChipSoon(c, n);
+        if (r.tick) {
+            ticker = new Runnable() {
+                @Override public void run() {
+                    long now = System.currentTimeMillis();
+                    long s = (now - k.start) / 1000;
+                    k.title = baseTitle + " " + (s / 60) + ":" + String.format(java.util.Locale.ROOT, "%02d", s % 60);
+                    k.notes.clear();
+                    if (media) ChipLab.REAL_MEDIA.update(r, k.title, name, k.end - k.start, now - k.start);
+                    try {
+                        Notification next = ChipLab.build(c, r, k);
+                        if (borrowedService && c instanceof Service) ((Service) c).startForeground(ID_ACTIVITY, next);
+                        else nm.notify(ID_ACTIVITY, next);
+                    } catch (RuntimeException ignored) { }
+                    main.postDelayed(this, 1000);
+                }
+            };
+            main.postDelayed(ticker, 1000);
+        }
+    }
+
+    private static void stopTicker() {
+        if (ticker != null) main.removeCallbacks(ticker);
+        ticker = null;
+    }
+
+    static void cancelSigningIn(Context c) { cancelSigningIn(c, true); }
+
+    /** restoreWatcher: false when the watcher service is stopping anyway. */
+    static void cancelSigningIn(Context c, boolean restoreWatcher) {
+        stopTicker();
+        if (borrowedService && c instanceof Service) {
+            borrowedService = false;
+            if (restoreWatcher) {
+                try {
+                    String text = lastWatchText != null ? lastWatchText : c.getString(R.string.watching_idle);
+                    ((Service) c).startForeground(ID_WATCH, watching(c, text));
+                } catch (RuntimeException ignored) { }
+            }
+        }
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm != null) nm.cancel(ID_ACTIVITY);
+        ChipLab.REAL_MEDIA.stop(c);
     }
 
     static void success(Context c, String name) {
