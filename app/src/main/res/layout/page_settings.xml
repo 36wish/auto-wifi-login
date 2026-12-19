@@ -122,6 +122,18 @@
             android:importantForAccessibility="no" />
     </LinearLayout>
 
+    <TextView
+        android:id="@+id/note_live"
+        style="@style/Text.Body"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="68dp"
+        android:paddingEnd="24dp"
+        android:paddingBottom="8dp"
+        android:textSize="12sp"
+        android:text="@string/note_live"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/debug_section"
         android:layout_width="match_parent"

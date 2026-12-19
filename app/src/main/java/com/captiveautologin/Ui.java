@@ -41,6 +41,16 @@ final class Ui {
         });
     }
 
+    /**
+     * Asks Android's Settings to scroll to one option and flash it, the way its own search results do
+     * (":settings:fragment_args_key"). Screens that don't know the key just open normally.
+     */
+    static android.content.Intent highlight(android.content.Intent i, String key) {
+        android.os.Bundle args = new android.os.Bundle();
+        args.putString(":settings:fragment_args_key", key);
+        return i.putExtra(":settings:fragment_args_key", key).putExtra(":settings:show_fragment_args", args);
+    }
+
     static void click(View v, final Runnable r) {
         v.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View view) { r.run(); }

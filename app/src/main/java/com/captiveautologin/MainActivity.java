@@ -513,12 +513,14 @@ public final class MainActivity extends Activity {
         Ui.click(findViewById(R.id.row_live), new Runnable() {
             @Override public void run() {
                 if (!Notifier.devOptionsOn(MainActivity.this)) {
-                    toast(R.string.row_live_no_dev);
-                    try { startActivity(new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)); } catch (RuntimeException ignored) { }
+                    toast(R.string.hint_dev_options);
+                    try { startActivity(Ui.highlight(new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS), "build_number")); }
+                    catch (RuntimeException ignored) { }
                     return;
                 }
                 toast(R.string.row_live_hint);
-                try { startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)); }
+                // Flash the switch: One UI names the option after the setting it writes (a guess; harmless if wrong).
+                try { startActivity(Ui.highlight(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS), Notifier.LIVE_ALL_KEY)); }
                 catch (RuntimeException e) { toast(R.string.row_live_no_dev); }
             }
         });
@@ -583,6 +585,7 @@ public final class MainActivity extends Activity {
         View live = findViewById(R.id.row_live);
         if (ChipLab.isSamsung() && Build.VERSION.SDK_INT >= 36) {
             live.setVisibility(View.VISIBLE);
+            findViewById(R.id.note_live).setVisibility(View.VISIBLE);
             Boolean on = Notifier.liveNotificationsForAllApps(this);
             int text = Boolean.TRUE.equals(on) ? R.string.row_live_on
                     : !Notifier.devOptionsOn(this) ? R.string.row_live_no_dev
@@ -590,6 +593,7 @@ public final class MainActivity extends Activity {
             status(R.id.sub_live, R.id.row_live_state, Boolean.TRUE.equals(on), text);
         } else {
             live.setVisibility(View.GONE);
+            findViewById(R.id.note_live).setVisibility(View.GONE);
         }
     }
 
@@ -640,8 +644,9 @@ public final class MainActivity extends Activity {
     /** Asks for a permission, or opens the app's settings once Android won't show the prompt any more. */
     private void askPermission(String[] perms, String flag, int req) {
         if (store.flag(flag) && !shouldShowRequestPermissionRationale(perms[0])) {
-            toast(R.string.permission_in_settings);
-            openAppSettings();
+            boolean location = Manifest.permission.ACCESS_FINE_LOCATION.equals(perms[0]);
+            toast(location ? R.string.hint_location : R.string.permission_in_settings);
+            openAppSettings("permission_settings");
             return;
         }
         store.setFlag(flag);
@@ -654,16 +659,37 @@ public final class MainActivity extends Activity {
         refresh();
     }
 
+    /**
+     * Battery: Android's own "Let app always run in the background?" prompt, where Allow is the one
+     * button to press. Without it, the app's info page with its Battery option flashed.
+     */
+    @android.annotation.SuppressLint("BatteryLife")
     private void openBatterySettings() {
+        if (!batteryUnrestricted()) {
+            try {
+                startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.fromParts("package", getPackageName(), null)));
+                toast(R.string.hint_battery);
+                return;
+            } catch (RuntimeException ignored) { }
+        }
+        if (openAppSettings("battery")) { toast(R.string.hint_battery_page); return; }
         try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
         catch (RuntimeException e) { Toast.makeText(this, R.string.battery_fallback, Toast.LENGTH_LONG).show(); }
     }
 
-    private void openAppSettings() {
+    private void openAppSettings() { openAppSettings(null); }
+
+    /** The app's info page; key: the option to flash, such as "permission_settings" or "battery". */
+    private boolean openAppSettings(String key) {
         try {
-            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.fromParts("package", getPackageName(), null)));
-        } catch (RuntimeException ignored) { }
+            Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", getPackageName(), null));
+            startActivity(key == null ? i : Ui.highlight(i, key));
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     private void openNotificationSettings() {

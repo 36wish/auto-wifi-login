@@ -187,10 +187,12 @@ final class Notifier {
      * the chip for apps it hasn't approved. Read from the setting it writes (seen on One UI 9).
      * True or false, or null when it can't be read or this isn't a Samsung phone.
      */
+    static final String LIVE_ALL_KEY = "enable_notification_nowbar_test";
+
     static Boolean liveNotificationsForAllApps(Context c) {
         if (!ChipLab.isSamsung()) return null;
         try {
-            String v = android.provider.Settings.Secure.getString(c.getContentResolver(), "enable_notification_nowbar_test");
+            String v = android.provider.Settings.Secure.getString(c.getContentResolver(), LIVE_ALL_KEY);
             if (v == null) return devOptionsOn(c) ? null : Boolean.FALSE;
             return "1".equals(v.trim());
         } catch (Throwable t) {
