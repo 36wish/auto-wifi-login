@@ -230,5 +230,31 @@ t('an "activating" page asks for more patience', `<h2>Activating</h2><p>Your ses
 t('"You\'re online" counts as success', `<h2>You're online</h2><p>Login complete.</p>`, (r) => r.success);
 t('curly apostrophe "I’ve read" terms box is ticked', `<label><input type=checkbox id=a> I’ve read the rules</label><button id=b>Go online</button>`,
  (r, w) => v(w,'#a').checked && r.clicked && r.clicked.id === 'b');
+// 1.24: Aruba (Westfield). The terms link is the checkbox's label and says "By connecting...", which
+// looked like a Connect button; pressing it opened the terms page and the app never came back.
+const ARUBA = `<form name="login_form" method="POST" action="login"><div class="checkbox form-group"><label for="accept_terms_input">
+ <input name="accept_terms" type="checkbox" id="accept_terms_input" onchange="document.getElementById('login_action').disabled=!this.checked">
+ <a href="/portal/scope.x/Westfield%20Manukau/terms?capture=abc&amp;back=login" class="terms-link">By connecting to Wi-Fi I confirm that I
+ understand and agree to the Terms &amp; Conditions and Privacy Terms</a></label></div>
+ <button class="btn btn-primary" type="submit" id="login_action" disabled="">SIGN IN</button></form>`;
+t('aruba: ticks the box and presses Sign in, not the terms link', ARUBA,
+ (r, w) => v(w,'#accept_terms_input').checked && r.clicked && r.clicked.id === 'login_action',
+ { __url: 'https://ap1.example.com/portal/scope.x/Westfield%20Manukau/login?capture=abc' });
+t('a link inside a checkbox label is never pressed', `<label><input type=checkbox name=ok> <a href="#" id=l>Connect me and I agree</a></label><button id=b>Continue</button>`,
+ (r) => r.clicked && r.clicked.id === 'b');
+t('a recorded tap on the terms link is not replayed', ARUBA.replace('disabled=""', ''),
+ (r) => !r.clicked || r.clicked.id === 'login_action',
+ { __url: 'https://ap1.example.com/portal/scope.x/Westfield%20Manukau/login',
+   recipe: { 'ap1.example.com/portal/scope.x/Westfield%20Manukau/login': [ { type: 'click', d: { tag: 'a', id: '', f: 0, idx: 0,
+     text: 'By connecting to Wi-Fi I confirm that I understand and agree' } } ] } });
+t('terms page: presses Back to return to the form', `<h1>Wi-Fi terms of use</h1><p>Long text about privacy policy.</p>
+ <a href="mailto:privacy@example.com">privacy@example.com</a><a class="btn btn-link" id="back_action" href="login"><span>Back</span><span>Back</span></a>`,
+ (r) => r.clicked && r.clicked.id === 'back_action',
+ { __url: 'https://ap1.example.com/portal/scope.x/Westfield%20Manukau/terms?capture=abc&back=login' });
+t('terms page with no Back link goes back in history', `<title>Terms and Conditions</title><p>Terms text.</p><a href="https://www.example.com/unsubscribe">https://www.example.com/unsubscribe</a>`,
+ (r) => r.back && !r.clicked, { __url: 'http://portal.example.net/terms.html' });
+t('a portal whose real form is on a page called terms still signs in', `<form><label><input type=checkbox name=agree> I accept the terms</label>
+ <input type=email name=email placeholder=Email><button id=go>Continue</button></form>`,
+ (r, w) => v(w,'[name=agree]').checked && r.clicked && r.clicked.id === 'go', { __url: 'http://10.0.0.1/terms.php' });
 console.log(fail ? fail + ' FAILED' : 'ALL PASSED (1.16)');
 process.exitCode = fail ? 1 : 0;

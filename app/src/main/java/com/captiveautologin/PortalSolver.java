@@ -204,31 +204,15 @@ public final class PortalSolver {
         directJs = readAsset(ctx, "direct.js");
 
         status("Opening login page " + startUrl);
-        // If Android's own name lookup already fails on this WiFi, load the page directly from the start.
-        final String startHost = PortalDetector.hostOf(startUrl);
-        // An address like 10.10.0.1 needs no lookup, but the page it sends us to will: test a well-known name.
-        final String host = startHost == null || Net.isIpLiteral(startHost) ? PortalDetector.PROBE_HOST : startHost;
-        final WebView view = web;
-        Runnable check = new Runnable() {
-            @Override public void run() {
-                String why = null;
-                if (Net.privateDnsStrict(ctx, network)) why = "Private DNS is set to a fixed provider";
-                else if (Net.systemLookupFailsWithin(network, host, LOOKUP_WAIT_MS)) why = "the phone couldn't look up " + host;
-                final String reason = why;
-                main.post(new Runnable() {
-                    @Override public void run() {
-                        if (done || web != view) return;
-                        if (reason != null) enableDirect(reason);
-                        load(startUrl);
-                    }
-                });
-            }
-        };
-        try {
-            bg.execute(check);
-        } catch (RuntimeException e) {
-            load(startUrl);
+        // Always reach the login page through the WiFi itself and the DNS server the hotspot handed out,
+        // whatever the phone's Private DNS setting. Private DNS (and some VPN-like DNS apps) can't see the
+        // hotspot's own names, and a public DNS can send the page somewhere the hotspot doesn't let through.
+        if (network != null) {
+            enableDirect(Net.privateDnsStrict(ctx, network)
+                    ? "login pages always use the WiFi's own DNS (Private DNS is set to a fixed provider)"
+                    : "login pages always use the WiFi's own DNS");
         }
+        load(startUrl);
         main.postDelayed(probeLoop, PROBE_EVERY_MS);
         if (auto) main.postDelayed(timeout, TIMEOUT_MS);
     }
@@ -285,8 +269,7 @@ public final class PortalSolver {
     private void enableDirect(String reason) {
         if (direct || network == null) return;
         direct = true;
-        status("Loading the page through the WiFi directly, because " + reason
-                + " (this happens with Private DNS on WiFi that has a login page)");
+        status("Loading the page through the WiFi directly: " + reason);
         try { rounds.put(new JSONObject().put("event", "direct mode").put("reason", reason)); } catch (JSONException ignored) { }
     }
 

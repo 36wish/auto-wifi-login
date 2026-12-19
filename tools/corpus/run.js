@@ -6,7 +6,7 @@ for (const file of process.argv.slice(3)) {
   let html = fs.readFileSync(file, 'utf8');
   html = html.replace(/<\?php[\s\S]*?(\?>|$)/g, '').replace(/<\?=[\s\S]*?\?>/g, '');
   const vc = new VirtualConsole();
-  const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'http://portal.example.net/login', virtualConsole: vc });
+  const dom = new JSDOM(html, { runScripts: 'outside-only', url: ((html.match(/^<!-- (https?:\/\/\S+) -->/) || [])[1] || 'http://portal.example.net/login'), virtualConsole: vc });
   const w = dom.window;
   w.HTMLFormElement.prototype.requestSubmit = function () {}; w.HTMLFormElement.prototype.submit = function () {};
   let r;

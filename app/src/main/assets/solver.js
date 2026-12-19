@@ -133,6 +133,33 @@
   }
   function dkey(d) { return [d.f, d.tag, d.id, d.name, d.text, d.idx].join('|'); }
 
+  // A link that opens a terms, privacy or policy page. Pressing it only takes us away from the form.
+  var TERMS_PATH = /terms|condition|privacy|policy|legal|disclaimer|\bagb\b|datenschutz|\btos\b|\btoc\b|\beula\b|\baup\b|acceptable use|nutzungsbedingungen|condiciones|cgu\b|mentions legales/;
+  function leadsToTerms(el) {
+    var a = el && el.closest ? el.closest('a[href]') : null;
+    if (!a) return false;
+    var href = a.getAttribute('href') || '';
+    if (!href || /^(#|javascript:)/i.test(href)) return false;
+    var path = href;
+    try { var u = new URL(href, location.href); path = u.pathname + ' ' + u.hash; } catch (e) { }
+    try { path = decodeURIComponent(path); } catch (e) { }
+    path = norm(path).replace(/[\/._=?&]+/g, ' ');
+    return TERMS_PATH.test(path) && !/accept|agree|login|connect|auth|continue|submit|grant/.test(path);
+  }
+  // Something pressable inside the label of a checkbox or radio: it's the label's own link, not the way on.
+  function inChoiceLabel(el) {
+    var lab = el && el.closest ? el.closest('label') : null;
+    if (!lab || lab === el) return false;
+    var c = lab.control || lab.querySelector('input');
+    return !!(c && c !== el && /checkbox|radio/.test(c.type || ''));
+  }
+  // Are we on a terms or privacy page (often reached by mistake)?
+  function onTermsPage() {
+    var path = norm(location.pathname).replace(/[\/._]+/g, ' ');
+    var title = norm(document.title);
+    return TERMS_PATH.test(path) || /^(terms|privacy|conditions|terms (and|&) conditions|terms of (use|service)|acceptable use|legal|nutzungsbedingungen|datenschutz)/.test(title);
+  }
+
   function resolve(d) {
     var doc = docs[d.f || 0] || document, el = null;
     if (d.id) el = doc.getElementById(d.id);
@@ -263,6 +290,7 @@
         var was = norm((a.d && a.d.text) || '');
         if (was && now !== was) return;
         if (!was && HARD_NEG.test(now)) return;
+        if (a.type === 'click' && (leadsToTerms(el) || inChoiceLabel(el))) return; // a recorded tap on the terms link
         replayClick = { el: el, type: a.type };
       }
     });
@@ -488,6 +516,12 @@
     if (/^(mailto|tel|sms|intent|market):/i.test(href)) return;
     if (tag === 'a' && !href && !t && !el.getAttribute('onclick') && !el.hasAttribute('data-ember-action')) return; // a bare anchor
 
+    // Never open the terms or privacy page, or press a link inside a checkbox's label (tick the box instead).
+    if (leadsToTerms(el) || (tag !== 'input' && inChoiceLabel(el))) {
+      scored.push({ el: el, s: -50, d: descriptor(el) });
+      return;
+    }
+
     var s = 0;
     var strong = STRONG.test(t), medium = MEDIUM.test(t);
     if (strong) s += 12; else if (medium) s += 7;
@@ -526,6 +560,23 @@
   if (!target && !scored.some(function (c) { return c.s >= 2; }) && bareTargets.length === 1 && !passwordOnPage &&
       avoid.indexOf(dkey(descriptor(bareTargets[0]))) < 0) {
     target = bareTargets[0]; // the only thing on the page that looks pressable
+  }
+
+  // We ended up on a terms or privacy page: go back to the form instead of reading it.
+  // (Only when there's nothing to fill or tick: some portals put the real form on a page called "terms".)
+  var termsPage = onTermsPage() && !all('input,select,textarea').some(function (e) {
+    return visible(e) && !/hidden|submit|button|image|reset|radio/.test((e.type || '').toLowerCase()) && !e.disabled;
+  });
+  if (termsPage && !replayClick && !(target && (STRONG.test(norm(target.innerText || target.value || '')) ||
+      /\b(i )?(agree|accept)\b/.test(norm(target.innerText || target.value || ''))))) {
+    var backEl = null;
+    clickables.forEach(function (el) {
+      if (backEl || !visible(el) || el.disabled) return;
+      var t = norm((el.innerText || el.textContent || '') + ' ' + (el.value || '') + ' ' + (el.getAttribute('aria-label') || ''));
+      if (t && t.length <= 30 && /\bback|\breturn|\bclose\b|\bdone\b|zuruck|volver|retour|indietro|voltar|返回|戻る|뒤로|назад/.test(t)) backEl = el;
+    });
+    target = backEl; how = 'click';
+    if (!backEl) { out.back = true; if (act) { record('back', document.body); try { history.back(); } catch (e) { } } }
   }
 
   // The best button is disabled: first try what a person would do to unlock it.

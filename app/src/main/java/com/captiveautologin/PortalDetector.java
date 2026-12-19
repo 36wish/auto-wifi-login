@@ -59,13 +59,12 @@ public final class PortalDetector {
     public static Result probe(Network network) { return probe(null, network); }
 
     /**
-     * Blocking. Call off the main thread. If Android's normal name lookup fails on this network (as it does
-     * with Private DNS on a WiFi that has a login page), the probe is repeated through the WiFi's own DNS.
+     * Blocking. Call off the main thread. Each probe goes through the WiFi and its own DNS server first, so
+     * Private DNS can't hide the login page; Android's normal lookup is the fallback.
      */
     public static Result probe(Context ctx, Network network) {
         String portal = null;
         boolean sawPortal = false;
-        boolean triedWifiDns = false;
         for (Probe pr : PROBES) {
             Hit h;
             URL u;
@@ -74,18 +73,21 @@ public final class PortalDetector {
             } catch (IOException e) {
                 continue;
             }
-            try {
-                h = viaUrlConnection(network, u);
-            } catch (IOException e) {
-                // A failed lookup, or a slow one that ran into the time limit, can both come from the phone's
-                // lookups being blocked on this WiFi. Try once through the WiFi's own DNS before giving up on it.
-                boolean lookupFailed = e instanceof java.net.UnknownHostException;
-                if (ctx == null || network == null || (!lookupFailed && triedWifiDns)) continue;
-                if (!lookupFailed) triedWifiDns = true;
+            // First through the WiFi and the DNS server the hotspot handed out, whatever the phone's Private DNS
+            // setting says; then Android's normal way, in case that DNS server doesn't answer.
+            h = null;
+            if (ctx != null && network != null) {
                 try {
                     h = viaWifiDns(ctx, network, u);
-                } catch (IOException e2) {
-                    continue; // try the next probe server
+                } catch (IOException e) {
+                    h = null;
+                }
+            }
+            if (h == null) {
+                try {
+                    h = viaUrlConnection(network, u);
+                } catch (IOException e) {
+                    continue; // neither way reached this server: try the next one
                 }
             }
             if (h.code == pr.okCode && (pr.okBody == null || h.body.contains(pr.okBody))

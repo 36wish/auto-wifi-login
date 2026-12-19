@@ -53,8 +53,9 @@ Longer explanations live on a separate How it works page, opened from the help b
    have, you get a "needs you" notification. Tapping it opens the page; whatever you tap and type there
    (except passwords) is recorded, so the next visit is automatic.
 
-   Any page that hasn't started showing after 7 seconds (usually a name lookup stuck behind Private
-   DNS) is reloaded straight through the WiFi. Private DNS set to a fixed provider turns this on from the start.
+   Login pages and the online checks always go straight through the WiFi and the DNS server the hotspot
+   handed out, whatever the phone's Private DNS setting (see below). Terms and privacy links are never
+   opened; the app ticks the box instead, and goes back if it ever lands on a terms page.
 
 5. **Keep the failures.** Every page it gets stuck on is saved on the phone (newest 30): the HTML of each
    page reached, what the solver saw and pressed each round, and why it stopped. If you then finish the
@@ -66,7 +67,7 @@ you can pick it as the login handler.
 
 ### Private DNS and login pages
 
-With Private DNS set to a provider name (Settings > Network > Private DNS), Android sends every name lookup to that provider. A WiFi with a login page blocks it, so pages fail with "name not resolved". Android's own login screen avoids this with a system-only copy of the network. Apps can't use that, so when the app sees a lookup fail it switches to `Net.java`: it asks the WiFi's own DNS servers itself, connects over the WiFi only, and hands each response to the WebView. Certificates are still checked normally. Because Android never shows an app what a POST sends, `assets/direct.js` turns form posts, `XMLHttpRequest` and `fetch` posts into requests the app can see, and the app sends the real POST.
+With Private DNS set to a provider name (Settings > Network > Private DNS), Android sends every name lookup to that provider. A WiFi with a login page blocks it, so pages fail with "name not resolved". Android's own login screen avoids this with a system-only copy of the network. Apps can't use that, so the app always loads login pages through `Net.java`: it asks the WiFi's own DNS servers itself, connects over the WiFi only, and hands each response to the WebView. If the WiFi's DNS doesn't answer a name, the app falls back to Android's normal lookup. Certificates are still checked normally. Because Android never shows an app what a POST sends, `assets/direct.js` turns form posts, `XMLHttpRequest` and `fetch` posts into requests the app can see, and the app sends the real POST.
 
 ## Status bar chip lab (switched off)
 
@@ -126,7 +127,7 @@ the last one. One-time setup in the repo's *Settings > Secrets and variables > A
 - `SIGNING_KEYSTORE_BASE64`: the keystore as base64 (`base64 -w0 signing.keystore`)
 - `SIGNING_KEYSTORE_PASSWORD`: the keystore password
 
-**Solver tests** (runs `solver.js` against 37 sample portal pages in jsdom):
+**Solver tests** (runs `solver.js` against 59 sample portal pages in jsdom):
 
 ```
 cd tools/test-solver && npm install && npm test
