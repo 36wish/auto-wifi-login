@@ -83,8 +83,9 @@ final class Notifier {
     static void signingIn(Context c, String name) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm == null) return;
-        ChipRecipe recipe = new Store(c).chipRecipe();
-        if (recipe != null) { signingIn(c, name, recipe); return; }
+        // Chip lab: a recipe picked there replaced the default (test K). Switched off with the lab.
+        // ChipRecipe recipe = new Store(c).chipRecipe();
+        // if (recipe != null) { signingIn(c, name, recipe); return; }
         PendingIntent open = PendingIntent.getActivity(c, 2, new Intent(c, MainActivity.class),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder b = new Notification.Builder(c, CH_ACTIVITY)
@@ -237,11 +238,10 @@ final class Notifier {
     }
 
     private static void checkChipSoon(final Context c, final Notification n) {
-        if (Build.VERSION.SDK_INT < 36 && new Store(c).chipRecipe() == null) return;
+        if (Build.VERSION.SDK_INT < 36) return;
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
             @Override public void run() {
-                ChipRecipe r = new Store(c).chipRecipe();
-                chipState = (r == null ? "" : "recipe " + r.id + ", ") + ChipLab.describe(ChipLab.inspect(c, ID_ACTIVITY, n));
+                chipState = ChipLab.describe(ChipLab.inspect(c, ID_ACTIVITY, n));
                 new Store(c).log("Status bar chip: " + chipState);
             }
         }, 1500);

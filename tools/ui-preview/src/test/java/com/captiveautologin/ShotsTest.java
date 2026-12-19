@@ -122,63 +122,64 @@ public class ShotsTest {
         }
     }
 
-    /** Every Chip lab test posts without an error, then the lab screen and Settings with debug mode on. */
-    @Test public void chipLab() throws Exception {
-        seed(true);
-        Context c = RuntimeEnvironment.getApplication();
-        new Store(c).setDebugMode(true);
-        List<ChipRecipe> presets = ChipRecipe.presets();
-        ServiceController<ChipLabService> sc = Robolectric.buildService(ChipLabService.class,
-                ChipLabService.intent(c, presets, true, 5, 0)).create().startCommand(0, 1);
-        NotificationManager nm = c.getSystemService(NotificationManager.class);
-        for (int i = 0; i < presets.size(); i++) {
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(i == 0 ? 1600 : 7000));
-            boolean posted = false;
-            for (StatusBarNotification sbn : nm.getActiveNotifications()) if (sbn.getId() == ChipLabService.ID_TEST) posted = true;
-            assertTrue("test " + presets.get(i).id + " posted", posted);
-        }
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10));
-        JSONArray results = ChipLab.results(c);
-        assertEquals(presets.size(), results.length());
-        for (int i = 0; i < results.length(); i++) {
-            JSONObject o = results.getJSONObject(i);
-            assertFalse(o.optString("id") + ": " + o.optString("error"), o.has("error"));
-            System.out.println(o.optString("id") + " notes=" + o.optJSONArray("notes") + " checks=" + o.optJSONObject("checks"));
-        }
-        ChipLab.setVerdict(c, results.getJSONObject(results.length() - 1).getLong("key"), "chip in status bar");
-        sc.destroy();
-        System.out.println(ChipLab.report(c));
+    // Chip lab tests, switched off with the lab:
+//     /** Every Chip lab test posts without an error, then the lab screen and Settings with debug mode on. */
+//     @Test public void chipLab() throws Exception {
+//         seed(true);
+//         Context c = RuntimeEnvironment.getApplication();
+//         new Store(c).setDebugMode(true);
+//         List<ChipRecipe> presets = ChipRecipe.presets();
+//         ServiceController<ChipLabService> sc = Robolectric.buildService(ChipLabService.class,
+//                 ChipLabService.intent(c, presets, true, 5, 0)).create().startCommand(0, 1);
+//         NotificationManager nm = c.getSystemService(NotificationManager.class);
+//         for (int i = 0; i < presets.size(); i++) {
+//             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(i == 0 ? 1600 : 7000));
+//             boolean posted = false;
+//             for (StatusBarNotification sbn : nm.getActiveNotifications()) if (sbn.getId() == ChipLabService.ID_TEST) posted = true;
+//             assertTrue("test " + presets.get(i).id + " posted", posted);
+//         }
+//         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10));
+//         JSONArray results = ChipLab.results(c);
+//         assertEquals(presets.size(), results.length());
+//         for (int i = 0; i < results.length(); i++) {
+//             JSONObject o = results.getJSONObject(i);
+//             assertFalse(o.optString("id") + ": " + o.optString("error"), o.has("error"));
+//             System.out.println(o.optString("id") + " notes=" + o.optJSONArray("notes") + " checks=" + o.optJSONObject("checks"));
+//         }
+//         ChipLab.setVerdict(c, results.getJSONObject(results.length() - 1).getLong("key"), "chip in status bar");
+//         sc.destroy();
+//         System.out.println(ChipLab.report(c));
 
-        ActivityController<ChipLabActivity> lab = Robolectric.buildActivity(ChipLabActivity.class).setup();
-        shot(lab.get(), "light-8-chiplab");
-        shotFull(lab.get().findViewById(R.id.lab_content), "light-9-chiplab-full");
-        lab.pause().stop().destroy();
+//         ActivityController<ChipLabActivity> lab = Robolectric.buildActivity(ChipLabActivity.class).setup();
+//         shot(lab.get(), "light-8-chiplab");
+//         shotFull(lab.get().findViewById(R.id.lab_content), "light-9-chiplab-full");
+//         lab.pause().stop().destroy();
 
-        ActivityController<MainActivity> ac = Robolectric.buildActivity(MainActivity.class).setup();
-        LinearLayout nav = ac.get().findViewById(R.id.nav);
-        nav.getChildAt(3).performClick();
-        shot(ac.get(), "light-10-settings-debug");
-        ac.pause().stop().destroy();
-    }
+//         ActivityController<MainActivity> ac = Robolectric.buildActivity(MainActivity.class).setup();
+//         LinearLayout nav = ac.get().findViewById(R.id.nav);
+//         nav.getChildAt(3).performClick();
+//         shot(ac.get(), "light-10-settings-debug");
+//         ac.pause().stop().destroy();
+//     }
 
-    /** The real Logging in notification follows the recipe picked in the Chip lab, and goes away again. */
-    @Test public void loggingInRecipe() throws Exception {
-        Context c = RuntimeEnvironment.getApplication();
-        Notifier.createChannels(c);
-        NotificationManager nm = c.getSystemService(NotificationManager.class);
-        for (String id : new String[]{"B", "E", "F"}) {
-            new Store(c).setChipRecipe(ChipRecipe.preset(id));
-            Notifier.signingIn(c, "Test WiFi");
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(2500));
-            StatusBarNotification found = null;
-            for (StatusBarNotification sbn : nm.getActiveNotifications()) if (sbn.getId() == Notifier.ID_ACTIVITY) found = sbn;
-            assertTrue(id + " posted", found != null);
-            System.out.println(id + ": " + found.getNotification().extras.getString("android.title") + " / " + Notifier.chipState);
-            Notifier.cancelSigningIn(c);
-            for (StatusBarNotification sbn : nm.getActiveNotifications()) assertFalse(id + " cancelled", sbn.getId() == Notifier.ID_ACTIVITY);
-        }
-        new Store(c).setChipRecipe(null);
-    }
+//     /** The real Logging in notification follows the recipe picked in the Chip lab, and goes away again. */
+//     @Test public void loggingInRecipe() throws Exception {
+//         Context c = RuntimeEnvironment.getApplication();
+//         Notifier.createChannels(c);
+//         NotificationManager nm = c.getSystemService(NotificationManager.class);
+//         for (String id : new String[]{"B", "E", "F"}) {
+//             new Store(c).setChipRecipe(ChipRecipe.preset(id));
+//             Notifier.signingIn(c, "Test WiFi");
+//             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(2500));
+//             StatusBarNotification found = null;
+//             for (StatusBarNotification sbn : nm.getActiveNotifications()) if (sbn.getId() == Notifier.ID_ACTIVITY) found = sbn;
+//             assertTrue(id + " posted", found != null);
+//             System.out.println(id + ": " + found.getNotification().extras.getString("android.title") + " / " + Notifier.chipState);
+//             Notifier.cancelSigningIn(c);
+//             for (StatusBarNotification sbn : nm.getActiveNotifications()) assertFalse(id + " cancelled", sbn.getId() == Notifier.ID_ACTIVITY);
+//         }
+//         new Store(c).setChipRecipe(null);
+//     }
 
     @Config(qualifiers = "+night")
     @Test public void dark() throws Exception { seed(true); tabs("dark"); }

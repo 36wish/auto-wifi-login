@@ -534,35 +534,38 @@ public final class MainActivity extends Activity {
         try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
         catch (PackageManager.NameNotFoundException ignored) { }
         ((TextView) findViewById(R.id.sub_version)).setText(version);
-        // Tapping Version seven times turns on debug mode, which shows the status bar chip lab.
-        Ui.click(findViewById(R.id.row_version), new Runnable() {
-            private int taps;
-            private long last;
-            @Override public void run() {
-                long now = android.os.SystemClock.uptimeMillis();
-                if (now - last > 1500) taps = 0;
-                last = now;
-                if (store.debugMode()) { toast(R.string.debug_on); return; }
-                taps++;
-                if (taps >= 7) {
-                    taps = 0;
-                    store.setDebugMode(true);
-                    toast(R.string.debug_on);
-                    refreshSettings();
-                } else if (taps >= 4) {
-                    Toast.makeText(MainActivity.this, getString(R.string.debug_taps, 7 - taps), Toast.LENGTH_SHORT).show();
-                }
-            }
-        });
-        Ui.click(findViewById(R.id.row_lab), new Runnable() {
-            @Override public void run() { openLab(); }
-        });
+        // Chip lab: tapping Version seven times turned on debug mode, which showed the chip lab. Switched off.
+        findViewById(R.id.row_version).setClickable(false);
+        findViewById(R.id.row_version).setBackground(null);
+//         // Tapping Version seven times turns on debug mode, which shows the status bar chip lab.
+//         Ui.click(findViewById(R.id.row_version), new Runnable() {
+//             private int taps;
+//             private long last;
+//             @Override public void run() {
+//                 long now = android.os.SystemClock.uptimeMillis();
+//                 if (now - last > 1500) taps = 0;
+//                 last = now;
+//                 if (store.debugMode()) { toast(R.string.debug_on); return; }
+//                 taps++;
+//                 if (taps >= 7) {
+//                     taps = 0;
+//                     store.setDebugMode(true);
+//                     toast(R.string.debug_on);
+//                     refreshSettings();
+//                 } else if (taps >= 4) {
+//                     Toast.makeText(MainActivity.this, getString(R.string.debug_taps, 7 - taps), Toast.LENGTH_SHORT).show();
+//                 }
+//             }
+//         });
+//         Ui.click(findViewById(R.id.row_lab), new Runnable() {
+//             @Override public void run() { openLab(); }
+//         });
     }
 
-    private void openLab() { startActivity(new Intent(this, ChipLabActivity.class)); }
+//     private void openLab() { startActivity(new Intent(this, ChipLabActivity.class)); }
 
     private void refreshSettings() {
-        findViewById(R.id.debug_section).setVisibility(store.debugMode() ? View.VISIBLE : View.GONE);
+        // Chip lab: findViewById(R.id.debug_section).setVisibility(store.debugMode() ? View.VISIBLE : View.GONE);
         boolean notes = notificationsAllowed();
         status(R.id.sub_notifications, R.id.row_notifications_state, notes,
                 notes ? R.string.row_notifications_ok : R.string.row_notifications_off);
@@ -585,7 +588,6 @@ public final class MainActivity extends Activity {
         View live = findViewById(R.id.row_live);
         if (ChipLab.isSamsung() && Build.VERSION.SDK_INT >= 36) {
             live.setVisibility(View.VISIBLE);
-            findViewById(R.id.note_live).setVisibility(View.VISIBLE);
             Boolean on = Notifier.liveNotificationsForAllApps(this);
             int text = Boolean.TRUE.equals(on) ? R.string.row_live_on
                     : !Notifier.devOptionsOn(this) ? R.string.row_live_no_dev
@@ -593,7 +595,6 @@ public final class MainActivity extends Activity {
             status(R.id.sub_live, R.id.row_live_state, Boolean.TRUE.equals(on), text);
         } else {
             live.setVisibility(View.GONE);
-            findViewById(R.id.note_live).setVisibility(View.GONE);
         }
     }
 

@@ -45,7 +45,9 @@ jobs:
           OUT_DIR: ${{ runner.temp }}/out
         run: |
           export VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
-          export VERSION_NAME="1.22.${GITHUB_RUN_NUMBER}"
+          # The version people see is the one in app/build.gradle (e.g. 1.23); the run number only
+          # raises the internal version code, so each build installs over the last.
+          export VERSION_NAME=$(sed -n "s/.*versionName '\\(.*\\)'.*/\\1/p" app/build.gradle)
           bash tools/build-apk.sh
           mv "$OUT_DIR/WiFiAutologin.apk" "WiFiAutologin-$VERSION_NAME.apk"
 

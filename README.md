@@ -19,7 +19,6 @@ Four pages behind a bottom navigation bar, in a Material 3 style with light and 
   may run in the background, whether WiFi names can be shown (precise location and the Location switch), and on
   Samsung phones whether Developer options > Live notifications for all apps is on, with a tick or a warning for each.
   Then the activity log and version.
-  Tapping Version seven times turns on debug mode, which adds the **Status bar chip lab** (see below).
 
 Longer explanations live on a separate How it works page, opened from the help button or a Learn more link.
 
@@ -69,10 +68,15 @@ you can pick it as the login handler.
 
 With Private DNS set to a provider name (Settings > Network > Private DNS), Android sends every name lookup to that provider. A WiFi with a login page blocks it, so pages fail with "name not resolved". Android's own login screen avoids this with a system-only copy of the network. Apps can't use that, so when the app sees a lookup fail it switches to `Net.java`: it asks the WiFi's own DNS servers itself, connects over the WiFi only, and hands each response to the WebView. Certificates are still checked normally. Because Android never shows an app what a POST sends, `assets/direct.js` turns form posts, `XMLHttpRequest` and `fetch` posts into requests the app can see, and the app sends the real POST.
 
-## Debug mode: status bar chip lab
+## Status bar chip lab (switched off)
+
+The lab below is commented out from 1.23 (`ChipLabActivity.java`, `ChipLabService.java`, and the lines marked
+"Chip lab" in the manifest, `page_settings.xml`, `MainActivity.java`, `Notifier.java` and `ShotsTest.java`).
+It found that the chip needs the app's own icon and, on Samsung, Developer options > Live notifications for all apps.
+
 
 Samsung phones add their own rules on top of Android 16's Live Updates, so the "Logging in" chip often
-doesn't show there. The Chip lab (Settings, tap Version seven times) posts test notifications made in
+doesn't show there. The Chip lab (when switched on: Settings, tap Version seven times) posted test notifications made in
 different ways: a plain Live Update, Live Updates with Samsung's `ongoingActivityNoti` extras, a countdown,
 `ProgressStyle`, a "now playing" media session (with or without silent audio), an ongoing call, and a control.
 You run one, look at the status bar from the home screen, and mark what you saw; the lab records what Android
