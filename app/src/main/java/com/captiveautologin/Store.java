@@ -47,6 +47,11 @@ public final class Store {
         p.edit().putString("profile_" + key, value == null ? "" : value.trim()).apply();
     }
 
+    private static final String[] MADE_UP_FIRST = {
+            "Alex", "Sam", "Jordan", "Chris", "Taylor", "Jamie", "Casey", "Morgan", "Riley", "Drew", "Robin", "Kim" };
+    private static final String[] MADE_UP_LAST = {
+            "Smith", "Brown", "Wilson", "Taylor", "Walker", "Hall", "Young", "King", "Wright", "Clarke", "Scott", "Green" };
+
     /** Profile without a network in mind (generated email not included). */
     public JSONObject profileJson() { return profileJson(null); }
 
@@ -61,10 +66,15 @@ public final class Store {
         JSONObject o = new JSONObject();
         try {
             for (String k : PROFILE_KEYS) o.put(k, profile(k));
-            String full = (profile("firstName") + " " + profile("lastName")).trim();
-            o.put("fullName", full);
             String gen = emailOverride != null ? emailOverride : generatedEmail(portalKey);
             if (gen != null) o.put("email", gen);
+            // The app no longer asks for a name, but many portals require one: make one up, the same
+            // one for the same email address, so a page asked twice gets the same answer.
+            String seedText = o.optString("email", "") + "|" + (portalKey == null ? "" : portalKey);
+            int seed = seedText.hashCode() & 0x7fffffff;
+            if (o.optString("firstName", "").isEmpty()) o.put("firstName", MADE_UP_FIRST[seed % MADE_UP_FIRST.length]);
+            if (o.optString("lastName", "").isEmpty()) o.put("lastName", MADE_UP_LAST[(seed / 31) % MADE_UP_LAST.length]);
+            o.put("fullName", (o.optString("firstName") + " " + o.optString("lastName")).trim());
         } catch (JSONException ignored) { }
         return o;
     }

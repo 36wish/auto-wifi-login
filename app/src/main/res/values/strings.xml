@@ -149,7 +149,7 @@ While the app watches for login pages, Android requires it to show a notificatio
     <string name="help_names_title">WiFi names</string>
     <string name="help_names">Due to Android restrictions, you need to enable location permission if you want the app to show WiFi network names. This is only used to label networks, and auto sign-in works with or without it.</string>
     <string name="help_credits_title">Credits</string>
-    <string name="help_credits">App icon: \"wifi\" by Adrien Coquet from the Noun Project.</string>
+    <string name="help_credits">App icon: \"wifi\" by Adrien Coquet from the Noun Project. Signed in icon: \"thumb_up\" from Google\'s Material Icons (Apache License 2.0).</string>
     <string name="help_limits_title">What it can\'t do</string>
     <string name="help_limits">It won\'t enter passwords, codes sent by text, room PINs or card details, and it never clicks through security warnings. Pages that need those will ask you to finish them yourself. When a page asks for a password but also offers a Register link, the app registers as a guest with your made-up email instead.\n\nThe app always loads login pages through the WiFi and the hotspot\'s own name server, so Android\'s Private DNS setting doesn\'t get in the way.</string>
 
@@ -171,6 +171,12 @@ While the app watches for login pages, Android requires it to show a notificatio
     <string name="ch_activity">Signing in</string>
     <!-- Live Update chip in the status bar on Android 16+. Keep it short: the chip is narrow. -->
     <string name="signing_in_chip">Logging in</string>
+    <!-- The chip's text as the sign-in moves on. Keep them short: the chip is narrow. -->
+    <string name="step_opening">Opening</string>
+    <string name="step_filling">Filling in</string>
+    <string name="step_sending">Sending</string>
+    <string name="step_checking">Checking</string>
+    <string name="step_waiting">Waiting</string>
     <!-- Drawn as the status bar icon while signing in: two very short lines. -->
     <string name="signing_in_icon">LOG\nIN</string>
     <string name="signing_in_title">Signing in to %1$s for you…</string>

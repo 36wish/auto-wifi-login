@@ -80,7 +80,13 @@ final class Notifier {
     }
 
     /** Shown only while a login page is being worked on. */
-    static void signingIn(Context c, String name) {
+    static void signingIn(Context c, String name) { signingIn(c, name, (String) null); }
+
+    /**
+     * step: the chip's text for where the sign-in is now ("Opening", "Filling in", "Sending", "Checking").
+     * Null for the first post. Re-posting the same notification only changes its text.
+     */
+    static void signingIn(Context c, String name, String step) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm == null) return;
         // Chip lab: a recipe picked there replaced the default (test K). Switched off with the lab.
@@ -102,10 +108,11 @@ final class Notifier {
                 // Its own group: otherwise Android bundles it with the watcher notification
                 // under an automatic group summary, and a grouped notification gets no chip.
                 .setGroup("signing_in");
-        promote(b, c.getString(R.string.signing_in_chip));
+        if (step != null) b.setContentText(step);
+        promote(b, step == null ? c.getString(R.string.signing_in_chip) : step);
         Notification n = b.build();
         nm.notify(ID_ACTIVITY, n);
-        checkChipSoon(c, n);
+        if (step == null) checkChipSoon(c, n);
     }
 
     /**
@@ -344,7 +351,7 @@ final class Notifier {
         if (nm == null) return;
         nm.cancel(ID_NEEDS_YOU);
         Notification n = new Notification.Builder(c, CH_RESULT)
-                .setSmallIcon(R.drawable.ic_stat)
+                .setSmallIcon(R.drawable.ic_thumb_up)
                 .setContentTitle(c.getString(R.string.signed_in_title, name))
                 .setAutoCancel(true)
                 .setTimeoutAfter(15_000)

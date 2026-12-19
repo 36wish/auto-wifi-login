@@ -127,7 +127,7 @@ the last one. One-time setup in the repo's *Settings > Secrets and variables > A
 - `SIGNING_KEYSTORE_BASE64`: the keystore as base64 (`base64 -w0 signing.keystore`)
 - `SIGNING_KEYSTORE_PASSWORD`: the keystore password
 
-**Solver tests** (runs `solver.js` against 59 sample portal pages in jsdom):
+**Solver tests** (runs `solver.js` against 62 sample portal pages in jsdom, then `direct-test.js` checks the form-post script):
 
 ```
 cd tools/test-solver && npm install && npm test
@@ -155,8 +155,9 @@ inflation errors and shows light and dark mode without a phone.
 - Login pages change; if a remembered recipe stops working, the app falls back to its normal
   guessing, and "Forget all networks" clears memory.
 - The app always agrees to each network's terms for you; this can't be turned off.
-- Android requires a notification while the app watches in the background. It sits in a minimised, silent channel, Watching WiFi, which you can turn off (Settings > Notifications) without stopping the app. A separate "Signing in" channel shows only while a login page is being worked on. On Android 16 and newer it also asks to appear as a Live Update, a small "Logging in" chip in the status bar, and the activity log records whether Android promoted it. Samsung phones show the chip only with Developer options > Live notifications for all apps on; Settings > Setup shows whether it is, and tapping it opens Developer options. On a Galaxy S25 with One UI 9 the chip showed once the notification used the app's own icon (and after a reboot); see `docs/status-bar-chip.md` and the Chip lab in debug mode.
+- Android requires a notification while the app watches in the background. It sits in a minimised, silent channel, Watching WiFi, which you can turn off (Settings > Notifications) without stopping the app. A separate "Signing in" channel shows only while a login page is being worked on. On Android 16 and newer it also asks to appear as a Live Update, a small chip in the status bar whose text follows the sign-in (Opening, Filling in, Sending, Checking), and the activity log records whether Android promoted it. Samsung phones show the chip only with Developer options > Live notifications for all apps on; Settings > Setup shows whether it is, and tapping it opens Developer options. On a Galaxy S25 with One UI 9 the chip showed once the notification used the app's own icon (and after a reboot); see `docs/status-bar-chip.md` and the Chip lab in debug mode.
 
 ## Credits
 
 App icon: "wifi" by Adrien Coquet from the [Noun Project](https://thenounproject.com/icon/wifi-2146863/).
+Signed in icon: "thumb_up" from Google's Material Icons, Apache License 2.0.

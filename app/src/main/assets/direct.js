@@ -46,8 +46,16 @@
     var win = window;
     var target = (submitter && submitter.getAttribute && submitter.getAttribute('formtarget')) || form.getAttribute('target');
     if (target === '_top') win = window.top; else if (target === '_parent') win = window.parent;
-    win.location.assign(wrap(action, 'POST', encodeParams(fd), 'application/x-www-form-urlencoded'));
+    go(win, wrap(action, 'POST', encodeParams(fd), 'application/x-www-form-urlencoded'));
     return true;
+  }
+  // A browser keeps only the last form submission planned in one go: a page whose button calls
+  // form.submit() and then lets the button submit too sends one POST, not two. Do the same, because
+  // here each navigation really is sent (Cisco's consent page refused the second one with an empty reply).
+  var pending = null;
+  function go(win, url) {
+    if (pending) clearTimeout(pending);
+    pending = setTimeout(function () { pending = null; win.location.assign(url); }, 0);
   }
   window.addEventListener('submit', function (e) {
     if (e.defaultPrevented) return;

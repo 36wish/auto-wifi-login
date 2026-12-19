@@ -230,6 +230,7 @@ public final class MonitorService extends Service {
         solving = network;
         solver = new PortalSolver(this, network, ssid, url, true, null, new PortalSolver.Listener() {
             @Override public void onStatus(String msg) { }
+            @Override public void onStep(String step) { if (solving == network) Notifier.signingIn(MonitorService.this, name, step); }
             @Override public void onPageFinished(android.webkit.WebView view, String u) { }
 
             @Override public void onDone(PortalSolver.Outcome outcome, String detail) {

@@ -84,6 +84,7 @@ public final class PortalActivity extends Activity {
         title.setText(ssid.isEmpty() ? getString(R.string.portal_title) : ssid);
         status.setText(R.string.portal_hint);
         solver = new PortalSolver(this, network, ssid, url, false, web, new PortalSolver.Listener() {
+            @Override public void onStep(String step) { }
             @Override public void onStatus(String msg) { status.setText(msg); }
 
             @Override public void onPageFinished(WebView view, String u) { pollRecorder(); }

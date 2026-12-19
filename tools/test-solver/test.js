@@ -256,5 +256,24 @@ t('terms page with no Back link goes back in history', `<title>Terms and Conditi
 t('a portal whose real form is on a page called terms still signs in', `<form><label><input type=checkbox name=agree> I accept the terms</label>
  <input type=email name=email placeholder=Email><button id=go>Continue</button></form>`,
  (r, w) => v(w,'[name=agree]').checked && r.clicked && r.clicked.id === 'go', { __url: 'http://10.0.0.1/terms.php' });
+// 1.25: Ormiston (splash-access.com). One required box both accepts the T&Cs and opts in to offers, and
+// the name boxes share the CSS class "emailinput".
+const ORMISTON = `<form method="post" action="chkemail.php">
+ <input placeholder="Email Address" name="email" type="email" class="emailinput" id="email" required>
+ <input placeholder="First Name" name="fname" type="text" class="emailinput" id="fname" required>
+ <input placeholder="Last Name" name="lname" type="text" class="emailinput" id="lname" required>
+ <input name="Submit" type="submit" class="Submit" id="Submit" value="Continue">
+ <label class="chk" for="chkbox">Yes I agree to the <a href="javascript:void(0);" id="fwTNC">FREE Wifi T&amp;C’s</a> and to receive news,
+ offers and promotions about Ormiston Town. View our <a href="javascript:void(0);" id="ppLNK">Privacy Policy</a>.
+ <input type="checkbox" value="tnc" name="tnc" id="chkbox" required><span class="chkboxm"></span></label></form>`;
+t('ormiston: ticks the required terms box that also mentions offers', ORMISTON,
+ (r, w) => v(w,'#chkbox').checked && r.clicked && r.clicked.id === 'Submit',
+ { profile: { email: 'f@example.com', firstName: 'Sam', lastName: 'Hall', fullName: 'Sam Hall' } });
+t('ormiston: name boxes get names, not the email', ORMISTON,
+ (r, w) => v(w,'#fname').value === 'Sam' && v(w,'#lname').value === 'Hall' && v(w,'#email').value === 'f@example.com',
+ { profile: { email: 'f@example.com', firstName: 'Sam', lastName: 'Hall', fullName: 'Sam Hall' } });
+t('a separate offers box next to a terms box stays unticked', `<form><label><input type=checkbox name=t required> I accept the terms</label>
+ <label><input type=checkbox name=m> Send me offers and promotions</label><button id=g>Connect</button></form>`,
+ (r, w) => v(w,'[name=t]').checked && !v(w,'[name=m]').checked && r.clicked.id === 'g');
 console.log(fail ? fail + ' FAILED' : 'ALL PASSED (1.16)');
 process.exitCode = fail ? 1 : 0;

@@ -56,6 +56,8 @@ public final class PortalSolver {
 
     public interface Listener {
         void onStatus(String msg);
+        /** A short word for where the sign-in is now, for the status bar chip. */
+        void onStep(String step);
         void onPageFinished(WebView view, String url);
         void onDone(Outcome outcome, String detail);
     }
@@ -204,6 +206,7 @@ public final class PortalSolver {
         directJs = readAsset(ctx, "direct.js");
 
         status("Opening login page " + startUrl);
+        step(R.string.step_opening);
         // Always reach the login page through the WiFi itself and the DNS server the hotspot handed out,
         // whatever the phone's Private DNS setting. Private DNS (and some VPN-like DNS apps) can't see the
         // hotspot's own names, and a public DNS can send the page somewhere the hotspot doesn't let through.
@@ -327,7 +330,16 @@ public final class PortalSolver {
         if (!hasUa && userAgent != null) headers.put("User-Agent", userAgent);
         boolean nav = req.isForMainFrame() || (accept != null && accept.startsWith("text/html"));
         try {
-            Net.Response r = Net.fetch(ctx, network, method, new URL(url), headers, body, nav ? 0 : 5, true);
+            Net.Response r;
+            try {
+                r = Net.fetch(ctx, network, method, new URL(url), headers, body, nav ? 0 : 5, true);
+            } catch (IOException first) {
+                // Some hotspot servers drop a connection now and then (an empty reply or a reset). Ask once
+                // more, but only for a plain GET: sending a form twice can undo the login.
+                if (first instanceof java.net.UnknownHostException || first instanceof javax.net.ssl.SSLException
+                        || wrapped || !"GET".equals(method)) throw first;
+                r = Net.fetch(ctx, network, method, new URL(url), headers, body, nav ? 0 : 5, true);
+            }
             String loc = r.header("location");
             if (r.code >= 300 && r.code < 400 && loc != null) {
                 // A page can't be handed a redirect, so send the page on with a tiny bounce page.
@@ -711,9 +723,11 @@ public final class PortalSolver {
 
         String summary = summarize(r);
         status(summary);
+        if (acts != null && acts.length() > 0 && r.optJSONObject("clicked") == null) step(R.string.step_filling);
         lastBlocker = describeBlockers(r.optJSONArray("blockers"));
 
         if (r.optJSONObject("clicked") != null) {
+            step(R.string.step_sending);
             actions++;
             idle = 0;
             String k = r.optString("clickedKey");
@@ -724,7 +738,7 @@ public final class PortalSolver {
                 stop(Outcome.NEEDS_USER, "pressed " + actions + " buttons and the network still isn't open");
                 return;
             }
-            main.postDelayed(new Runnable() { @Override public void run() { probeNow(); } }, 2500);
+            main.postDelayed(new Runnable() { @Override public void run() { step(R.string.step_checking); probeNow(); } }, 2500);
             if (auto) analyzeSoon(5000); // if the page doesn't navigate (single-page portals), look again
             return;
         }
@@ -733,6 +747,7 @@ public final class PortalSolver {
             actions++;
             idle = 0;
             status("The page is stuck on \"redirecting\", going to " + PortalDetector.hostOf(follow) + " myself");
+            step(R.string.step_opening);
             note(new String[] {"event", "followed redirect", "url", follow});
             load(follow);
             analyzeSoon(8000);
@@ -743,7 +758,8 @@ public final class PortalSolver {
             stop(Outcome.NEEDS_USER, lastBlocker != null ? lastBlocker : "the page needs your input");
             return;
         }
-        if (r.optBoolean("success")) { probeNow(); analyzeSoon(4000); return; }
+        if (r.optBoolean("success")) { step(R.string.step_checking); probeNow(); analyzeSoon(4000); return; }
+        if (r.optBoolean("waiting")) step(R.string.step_waiting);
         idle++;
         // More patience on a page that says it's loading, or after we've already pressed something
         // (a "thanks" page with nothing to press while the hotspot opens up).
@@ -824,6 +840,15 @@ public final class PortalSolver {
             if (!parts.contains(text)) parts.add(text);
         }
         return parts.isEmpty() ? null : android.text.TextUtils.join("; ", parts);
+    }
+
+    private String lastStep;
+
+    private void step(int res) {
+        String st = ctx.getString(res);
+        if (st.equals(lastStep) || done) return;
+        lastStep = st;
+        listener.onStep(st);
     }
 
     private void status(String msg) {

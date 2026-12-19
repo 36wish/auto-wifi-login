@@ -345,18 +345,24 @@
     if (el.value) return; // already filled (by the page, the recipe, or autofill)
 
     if (CAPTCHA.test(h)) { out.blockers.push({ kind: 'captcha', label: clip(labelText(el), 60) }); return; }
-    var kind = null;
-    if (type === 'email' || RX.email.test(h)) kind = 'email';
-    else if (RX.otp.test(h)) kind = 'otp';
-    else if (RX.sensitive.test(h)) kind = 'sensitive';
-    else if (RX.room.test(h)) kind = 'room';
-    else if (type === 'tel' || RX.phone.test(h)) kind = 'phone';
-    else if (/full ?name|your name|complete name|nombre completo|nom complet|vollstandiger name/.test(h)) kind = 'fullName';
-    else if (RX.lastName.test(h)) kind = 'lastName';
-    else if (RX.firstName.test(h)) kind = 'firstName';
-    else if (RX.zip.test(h)) kind = 'zip';
-    else if (RX.company.test(h)) kind = 'company';
-    else if (RX.fullName.test(h)) kind = 'fullName';
+    function kindOf(x) {
+      if (type === 'email' || RX.email.test(x)) return 'email';
+      if (RX.otp.test(x)) return 'otp';
+      if (RX.sensitive.test(x)) return 'sensitive';
+      if (RX.room.test(x)) return 'room';
+      if (type === 'tel' || RX.phone.test(x)) return 'phone';
+      if (/full ?name|your name|complete name|nombre completo|nom complet|vollstandiger name/.test(x)) return 'fullName';
+      if (RX.lastName.test(x)) return 'lastName';
+      if (RX.firstName.test(x)) return 'firstName';
+      if (RX.zip.test(x)) return 'zip';
+      if (RX.company.test(x)) return 'company';
+      if (RX.fullName.test(x)) return 'fullName';
+      return null;
+    }
+    // Go by the name, id and label first: a CSS class is shared between boxes (Ormiston styles its First
+    // Name and Last Name boxes with class "emailinput"). The class is only a last hint.
+    var kind = kindOf(norm([el.type, el.name, el.id, el.getAttribute('autocomplete'), el.getAttribute('data-name'),
+                            labelText(el)].join(' '))) || kindOf(h);
 
     if (kind === 'otp') { out.blockers.push({ kind: 'code', label: clip(labelText(el), 60) }); return; }
     if (kind === 'sensitive' || !kind) {
@@ -374,13 +380,19 @@
 
   // ---------- 3. checkboxes and radio buttons ----------
   var checkedSomething = false;
+  var termsOnlyBox = all('input[type=checkbox],[role=checkbox]').some(function (el) {
+    var h = norm(labelText(el) + ' ' + (el.name || '') + ' ' + (el.id || ''));
+    return RX.terms.test(h) && !RX.marketing.test(h) && !el.disabled;
+  });
   all('input[type=checkbox],[role=checkbox]').forEach(function (el) {
     var isNative = el.tagName === 'INPUT';
     if (el.disabled) return;
     var on = isNative ? el.checked : el.getAttribute('aria-checked') === 'true';
     var h = norm(labelText(el) + ' ' + (el.name || '') + ' ' + (el.id || ''));
-    if (RX.marketing.test(h)) return; // never opt in to marketing
     var termsLike = RX.terms.test(h);
+    // Never opt in to marketing, unless the one terms box also includes it ("I agree to the T&Cs and to
+    // receive offers"): then it has to be ticked to get online.
+    if (RX.marketing.test(h) && !(termsLike && (isRequired(el) || !termsOnlyBox))) return;
     if (!termsLike && !(isNative && el.required)) return;
     if (!visible(el) && !(el.closest && el.closest('label')) && !(el.id && rootOf(el).querySelector('label[for="' + el.id + '"]'))) return;
     if (on) return;
