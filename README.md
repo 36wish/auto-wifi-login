@@ -14,7 +14,11 @@ Four pages behind a bottom navigation bar, in a Material 3 style with light and 
 - **Networks:** networks it has learned, and login pages it couldn't get through, with export as zip.
 - **Details:** what login forms may ask for. The Email section has a Fixed email / Random email picker:
   Fixed uses one address you type, Random makes up addresses on your own domain. Saved as you type.
-- **Settings:** notifications, hiding the watching notification, background running, WiFi names, the activity log and version.
+- **Settings:** Notifications opens Android's notification settings for the app, where each kind (Watching WiFi,
+  Signing in, Signed in, Needs you to finish signing in) can be turned off. The Phone section checks whether the app
+  may run in the background, whether WiFi names can be shown (precise location and the Location switch), and on
+  Samsung phones whether Developer options > Live notifications for all apps is on, with a tick or a warning for each.
+  Then the activity log and version.
   Tapping Version seven times turns on debug mode, which adds the **Status bar chip lab** (see below).
 
 Longer explanations live on a separate How it works page, opened from the help button or a Learn more link.
@@ -146,7 +150,7 @@ inflation errors and shows light and dark mode without a phone.
 - Login pages change; if a remembered recipe stops working, the app falls back to its normal
   guessing, and "Forget all networks" clears memory.
 - The app always agrees to each network's terms for you; this can't be turned off.
-- Android requires a notification while the app watches in the background. It sits in a minimised, silent channel, and you can turn that channel off from Settings > Watching notification without stopping the app. A separate "Signing in" channel shows only while a login page is being worked on. On Android 16 and newer it also asks to appear as a Live Update, a small "Logging in" chip in the status bar; Settings > Status bar chip opens the system switch for it, and the activity log records whether Android showed it. On a Galaxy S25 with One UI 9 the chip showed once the notification used the app's own icon (and after a reboot); see `docs/status-bar-chip.md` and the Chip lab in debug mode.
+- Android requires a notification while the app watches in the background. It sits in a minimised, silent channel, Watching WiFi, which you can turn off (Settings > Notifications) without stopping the app. A separate "Signing in" channel shows only while a login page is being worked on. On Android 16 and newer it also asks to appear as a Live Update, a small "Logging in" chip in the status bar, and the activity log records whether Android promoted it. Samsung phones show the chip only with Developer options > Live notifications for all apps on; Settings > Phone shows whether it is. On a Galaxy S25 with One UI 9 the chip showed once the notification used the app's own icon (and after a reboot); see `docs/status-bar-chip.md` and the Chip lab in debug mode.
 
 ## Credits
 

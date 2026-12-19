@@ -241,7 +241,7 @@ public final class MonitorService extends Service {
                         store.log("Signed in to " + name);
                         recheckStep.put(network, 0);
                         scheduleRecheck(network, 0);
-                        if (store.notifySuccess()) Notifier.success(MonitorService.this, name);
+                        Notifier.success(MonitorService.this, name); // turned off with the Signed in channel
                         Notifier.update(MonitorService.this, getString(R.string.watching_online));
                         break;
                     case NEEDS_USER:

@@ -58,7 +58,7 @@ final class ChipLab {
     static String channel(Context c, int importance) {
         String id = CH_PREFIX + importance;
         NotificationManager nm = c.getSystemService(NotificationManager.class);
-        if (nm != null && nm.getNotificationChannel(id) == null) {
+        if (nm != null) {
             NotificationChannel ch = new NotificationChannel(id,
                     c.getString(R.string.lab_channel, ChipRecipe.importanceName(importance)), importance);
             ch.setSound(null, null);
@@ -492,6 +492,8 @@ final class ChipLab {
         out.add(new String[]{c.getString(R.string.lab_check_battery),
                 yesNo(c, pm == null || pm.isIgnoringBatteryOptimizations(c.getPackageName()))});
         if (isSamsung()) {
+            Boolean all = Notifier.liveNotificationsForAllApps(c);
+            out.add(new String[]{c.getString(R.string.row_live), all == null ? "?" : yesNo(c, all)});
             List<String> found = samsungSettings(c);
             out.add(new String[]{c.getString(R.string.lab_check_samsung_settings),
                     found.isEmpty() ? c.getString(R.string.lab_none_found) : android.text.TextUtils.join("\n", found)});

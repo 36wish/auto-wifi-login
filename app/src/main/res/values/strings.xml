@@ -91,18 +91,33 @@
     <string name="saved">Saved</string>
 
     <!-- Settings -->
-    <string name="h_signin">Sign-in</string>
     <string name="h_phone">Phone</string>
     <string name="h_about">About</string>
-    <string name="sw_notify">Tell me when I\'m signed in</string>
     <string name="row_battery">Run in the background</string>
-    <string name="row_battery_ok">Allowed</string>
-    <string name="row_battery_no">Battery saver may pause it</string>
+    <string name="row_battery_ok">Unrestricted, so Android won\'t pause it</string>
+    <string name="row_battery_no">Battery saver may pause it. Tap to allow.</string>
     <string name="row_location">Show WiFi names</string>
     <string name="row_location_ok">Allowed</string>
-    <string name="row_location_no">Not allowed</string>
-    <string name="row_notifications">Notifications</string>
-    <string name="row_notifications_no">Not allowed</string>
+    <string name="row_location_no">Not allowed. Optional: only used to show network names.</string>
+    <string name="h_notifications">Notifications</string>
+    <string name="row_notifications">Notification settings</string>
+    <string name="row_notifications_ok">Allowed. Tap to choose which ones show.</string>
+    <string name="row_notifications_off">Not allowed. Tap to allow.</string>
+    <string name="row_location_precise">Allow precise location to show network names</string>
+    <string name="row_location_off">Allowed, but Location is off, so names stay hidden</string>
+    <string name="row_live">Live notifications for all apps</string>
+    <string name="row_live_on">On, so the Logging in chip can show in the status bar</string>
+    <string name="row_live_off">Off. Needed for the Logging in chip. Tap to open Developer options.</string>
+    <string name="row_live_no_dev">Developer options are hidden. Tap Build number 7 times in About phone, Software information, then turn this on.</string>
+    <string name="row_live_unknown">Couldn\'t check. Tap to open Developer options.</string>
+    <string name="row_live_hint">Turn on Live notifications for all apps</string>
+    <string name="state_ok">Set</string>
+    <string name="state_optional">Optional</string>
+    <string name="state_needs_attention">Needs attention</string>
+    <string name="ch_watch_desc">Required by Android while the app watches WiFi. Minimised and silent; safe to turn off.</string>
+    <string name="ch_activity_desc">While a login page is being filled in. Shows the Logging in chip.</string>
+    <string name="ch_result_desc">When the app has signed you in</string>
+    <string name="ch_needs_you_desc">When a login page needs a password, code or payment</string>
     <string name="row_log">Activity log</string>
     <string name="row_help">How it works</string>
     <string name="row_version">Version</string>
@@ -124,7 +139,9 @@
     <string name="help_failures_title">Pages it couldn\'t get through</string>
     <string name="help_failures">When the app gets stuck on a login page, it keeps a copy of the page with what it tried and why it stopped. If you then finish the login yourself, your steps are added.\n\nThese copies stay on this phone until you export them. Export them as a zip from the Networks page to look at later or to help improve the app. The newest 30 are kept.</string>
     <string name="help_background_title">Running in the background</string>
-    <string name="help_background">Some phones stop apps in the background to save battery. If sign-in stops working after a while, open Settings, then Run in the background, and allow it. On some phones this is under Settings, Apps, WiFi Autologin, Battery, Unrestricted.\n\nWhile the app watches for login pages, Android requires it to show a notification. The app keeps it minimised and silent, but Android still shows it. To hide it, open Settings, then Watching notification, and turn it off. The app keeps working. A separate \"Signing in\" notification appears only while the app is working on a login page.</string>
+    <string name="help_background">Some phones stop apps in the background to save battery. If sign-in stops working after a while, open Settings, then Run in the background, and allow it. On some phones this is under Settings, Apps, WiFi Autologin, Battery, Unrestricted.
+
+While the app watches for login pages, Android requires it to show a notification. The app keeps it minimised and silent. To hide it, open Settings, then Notifications, and turn off Watching WiFi. The app keeps working. Signing in appears only while the app is working on a login page; Signed in and Needs you to finish signing in can be turned off the same way.</string>
     <string name="help_names_title">WiFi names</string>
     <string name="help_names">Due to Android restrictions, you need to enable location permission if you want the app to show WiFi network names. This is only used to label networks, and auto sign-in works with or without it.</string>
     <string name="help_credits_title">Credits</string>
@@ -146,21 +163,16 @@
     <string name="battery_fallback">Open Settings, Apps, WiFi Autologin, Battery, and choose Unrestricted.</string>
 
     <!-- Notifications -->
-    <string name="ch_watch">Watching WiFi (can be turned off)</string>
+    <string name="ch_watch">Watching WiFi</string>
     <string name="ch_activity">Signing in</string>
     <!-- Live Update chip in the status bar on Android 16+. Keep it short: the chip is narrow. -->
     <string name="signing_in_chip">Logging in</string>
     <!-- Drawn as the status bar icon while signing in: two very short lines. -->
     <string name="signing_in_icon">LOG\nIN</string>
     <string name="signing_in_title">Signing in to %1$s for you…</string>
-    <string name="row_watch_notif">Watching notification</string>
-    <string name="row_chip">Status bar chip</string>
-    <string name="row_chip_sub">Shows \"Logging in\" in the status bar while signing in. Tap to change.</string>
-    <string name="row_chip_off">Turned off for this app. Tap to allow it.</string>
     <string name="chip_no_settings">This phone has no setting for status bar chips.</string>
-    <string name="row_watch_notif_sub">Android needs it while the app watches. Tap to hide it.</string>
     <string name="ch_result">Signed in</string>
-    <string name="ch_needs_you">Login needs you</string>
+    <string name="ch_needs_you">Needs you to finish signing in</string>
     <string name="watching_idle">Waiting for a WiFi network with a login page</string>
     <string name="watching_online">WiFi is online</string>
     <string name="watching_no_internet">%1$s has no internet right now</string>

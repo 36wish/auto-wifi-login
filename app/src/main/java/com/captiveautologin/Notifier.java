@@ -31,6 +31,7 @@ final class Notifier {
         // A fresh channel id, so the watcher starts minimised even if the old channel was changed.
         nm.deleteNotificationChannel(CH_WATCH_OLD);
         NotificationChannel watch = new NotificationChannel(CH_WATCH, c.getString(R.string.ch_watch), NotificationManager.IMPORTANCE_MIN);
+        watch.setDescription(c.getString(R.string.ch_watch_desc));
         watch.setShowBadge(false);
         watch.setSound(null, null);
         watch.enableVibration(false);
@@ -40,12 +41,18 @@ final class Notifier {
         // Channel importance can't be raised after creation, hence the new id.
         nm.deleteNotificationChannel(CH_ACTIVITY_OLD);
         NotificationChannel act = new NotificationChannel(CH_ACTIVITY, c.getString(R.string.ch_activity), NotificationManager.IMPORTANCE_DEFAULT);
+        act.setDescription(c.getString(R.string.ch_activity_desc));
         act.setShowBadge(false);
         act.setSound(null, null);
         act.enableVibration(false);
         nm.createNotificationChannel(act);
-        nm.createNotificationChannel(new NotificationChannel(CH_RESULT, c.getString(R.string.ch_result), NotificationManager.IMPORTANCE_LOW));
-        nm.createNotificationChannel(new NotificationChannel(CH_NEEDS_YOU, c.getString(R.string.ch_needs_you), NotificationManager.IMPORTANCE_HIGH));
+        // Creating a channel that exists only updates its name and description, so renames reach old installs.
+        NotificationChannel result = new NotificationChannel(CH_RESULT, c.getString(R.string.ch_result), NotificationManager.IMPORTANCE_LOW);
+        result.setDescription(c.getString(R.string.ch_result_desc));
+        nm.createNotificationChannel(result);
+        NotificationChannel needs = new NotificationChannel(CH_NEEDS_YOU, c.getString(R.string.ch_needs_you), NotificationManager.IMPORTANCE_HIGH);
+        needs.setDescription(c.getString(R.string.ch_needs_you_desc));
+        nm.createNotificationChannel(needs);
     }
 
     /** The watcher's last text, to put it back after the Logging in notification borrowed the service. */
@@ -173,6 +180,31 @@ final class Notifier {
             NotificationManager nm = c.getSystemService(NotificationManager.class);
             return (Boolean) NotificationManager.class.getMethod("canPostPromotedNotifications").invoke(nm);
         } catch (Throwable t) { return null; }
+    }
+
+    /**
+     * Samsung's developer option "Live notifications for all apps", which One UI needs before it shows
+     * the chip for apps it hasn't approved. Read from the setting it writes (seen on One UI 9).
+     * True or false, or null when it can't be read or this isn't a Samsung phone.
+     */
+    static Boolean liveNotificationsForAllApps(Context c) {
+        if (!ChipLab.isSamsung()) return null;
+        try {
+            String v = android.provider.Settings.Secure.getString(c.getContentResolver(), "enable_notification_nowbar_test");
+            if (v == null) return devOptionsOn(c) ? null : Boolean.FALSE;
+            return "1".equals(v.trim());
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    static boolean devOptionsOn(Context c) {
+        try {
+            return android.provider.Settings.Global.getInt(c.getContentResolver(),
+                    android.provider.Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) != 0;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     /**

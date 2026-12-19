@@ -39,8 +39,6 @@ public final class Store {
     /** Accepting each network's terms is built in and can't be turned off. */
     public boolean acceptTerms() { return true; }
 
-    public boolean notifySuccess() { return p.getBoolean("notifySuccess", true); }
-    public void setNotifySuccess(boolean v) { p.edit().putBoolean("notifySuccess", v).apply(); }
 
     // ---- profile ----
     public String profile(String key) { return p.getString("profile_" + key, ""); }

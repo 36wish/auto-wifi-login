@@ -45,7 +45,7 @@ jobs:
           OUT_DIR: ${{ runner.temp }}/out
         run: |
           export VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
-          export VERSION_NAME="1.20.${GITHUB_RUN_NUMBER}"
+          export VERSION_NAME="1.21.${GITHUB_RUN_NUMBER}"
           bash tools/build-apk.sh
           mv "$OUT_DIR/WiFiAutologin.apk" "WiFiAutologin-$VERSION_NAME.apk"
 
@@ -56,7 +56,7 @@ jobs:
           OUT_DIR: ${{ runner.temp }}/out36
         run: |
           export VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
-          export VERSION_NAME="1.20.${GITHUB_RUN_NUMBER}-sdk36"
+          export VERSION_NAME="1.21.${GITHUB_RUN_NUMBER}-sdk36"
           TARGET_SDK=36 APP_ID=com.captiveautologin.sdk36 APP_LABEL="WiFi Autologin SDK 36 test" bash tools/build-apk.sh
           mv "$OUT_DIR/WiFiAutologin.apk" "WiFiAutologin-SDK36-test-$VERSION_NAME.apk"
 

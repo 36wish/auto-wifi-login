@@ -13,10 +13,10 @@
 
     <TextView
         style="@style/SectionHeader"
-        android:text="@string/h_signin" />
+        android:text="@string/h_notifications" />
 
     <LinearLayout
-        android:id="@+id/row_notify"
+        android:id="@+id/row_notifications"
         style="@style/Row">
 
         <ImageView
@@ -27,62 +27,17 @@
 
             <TextView
                 style="@style/RowTitle"
-                android:text="@string/sw_notify" />
+                android:text="@string/row_notifications" />
+
+            <TextView
+                android:id="@+id/sub_notifications"
+                style="@style/RowSub" />
         </LinearLayout>
-
-        <Switch
-            android:id="@+id/sw_notify"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
-            android:clickable="false"
-            android:focusable="false" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/row_watch_notif"
-        style="@style/Row">
 
         <ImageView
-            style="@style/RowIcon"
-            android:src="@drawable/ic_bell" />
-
-        <LinearLayout style="@style/RowText">
-
-            <TextView
-                style="@style/RowTitle"
-                android:text="@string/row_watch_notif" />
-
-            <TextView
-                style="@style/RowSub"
-                android:text="@string/row_watch_notif_sub" />
-        </LinearLayout>
-
-        <ImageView style="@style/RowChevron" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/row_chip"
-        style="@style/Row"
-        android:visibility="gone">
-
-        <ImageView
-            style="@style/RowIcon"
-            android:src="@drawable/ic_bell" />
-
-        <LinearLayout style="@style/RowText">
-
-            <TextView
-                style="@style/RowTitle"
-                android:text="@string/row_chip" />
-
-            <TextView
-                android:id="@+id/row_chip_sub"
-                style="@style/RowSub"
-                android:text="@string/row_chip_sub" />
-        </LinearLayout>
-
-        <ImageView style="@style/RowChevron" />
+            android:id="@+id/row_notifications_state"
+            style="@style/RowChevron"
+            android:importantForAccessibility="no" />
     </LinearLayout>
 
     <View style="@style/Divider" android:layout_marginTop="8dp" />
@@ -110,7 +65,10 @@
                 style="@style/RowSub" />
         </LinearLayout>
 
-        <ImageView style="@style/RowChevron" />
+        <ImageView
+            android:id="@+id/row_battery_state"
+            style="@style/RowChevron"
+            android:importantForAccessibility="no" />
     </LinearLayout>
 
     <LinearLayout
@@ -132,29 +90,36 @@
                 style="@style/RowSub" />
         </LinearLayout>
 
-        <ImageView style="@style/RowChevron" />
+        <ImageView
+            android:id="@+id/row_location_state"
+            style="@style/RowChevron"
+            android:importantForAccessibility="no" />
     </LinearLayout>
 
     <LinearLayout
-        android:id="@+id/row_notifications"
-        style="@style/Row">
+        android:id="@+id/row_live"
+        style="@style/Row"
+        android:visibility="gone">
 
         <ImageView
             style="@style/RowIcon"
-            android:src="@drawable/ic_bell" />
+            android:src="@drawable/ic_settings" />
 
         <LinearLayout style="@style/RowText">
 
             <TextView
                 style="@style/RowTitle"
-                android:text="@string/row_notifications" />
+                android:text="@string/row_live" />
 
             <TextView
-                style="@style/RowSub"
-                android:text="@string/row_notifications_no" />
+                android:id="@+id/sub_live"
+                style="@style/RowSub" />
         </LinearLayout>
 
-        <ImageView style="@style/RowChevron" />
+        <ImageView
+            android:id="@+id/row_live_state"
+            style="@style/RowChevron"
+            android:importantForAccessibility="no" />
     </LinearLayout>
 
     <LinearLayout

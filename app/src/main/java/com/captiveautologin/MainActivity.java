@@ -73,7 +73,7 @@ public final class MainActivity extends Activity {
     private final ImageView[] navIcons = new ImageView[4];
     private final TextView[] navLabels = new TextView[4];
 
-    private Switch swEnabled, swNotify, swEmailEach;
+    private Switch swEnabled, swEmailEach;
     private EditText domainField;
     private Spinner emailType;
 
@@ -489,33 +489,38 @@ public final class MainActivity extends Activity {
     // ---------------------------------------------------------------- settings
 
     private void setUpSettings() {
-        swNotify = findViewById(R.id.sw_notify);
-        Ui.click(findViewById(R.id.row_watch_notif), new Runnable() {
-            @Override public void run() { openWatchChannelSettings(); }
-        });
-        if (Build.VERSION.SDK_INT >= 36) {
-            findViewById(R.id.row_chip).setVisibility(View.VISIBLE);
-            Ui.click(findViewById(R.id.row_chip), new Runnable() {
-                @Override public void run() {
-                    if (!Notifier.openChipSettings(MainActivity.this)) toast(R.string.chip_no_settings);
-                }
-            });
-        }
-        Ui.click(findViewById(R.id.row_notify), new Runnable() {
-            @Override public void run() { store.setNotifySuccess(!store.notifySuccess()); refreshSettings(); }
+        Ui.click(findViewById(R.id.row_notifications), new Runnable() {
+            @Override public void run() {
+                if (notificationsAllowed()) openNotificationSettings(); else askNotifications();
+            }
         });
         Ui.click(findViewById(R.id.row_battery), new Runnable() {
             @Override public void run() { openBatterySettings(); }
         });
         Ui.click(findViewById(R.id.row_location), new Runnable() {
             @Override public void run() {
-                if (locationAllowed()) { openAppSettings(); return; }
-                askPermission(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
-                        Manifest.permission.ACCESS_COARSE_LOCATION}, "askedLocation", REQ_LOCATION);
+                if (!fineLocationAllowed()) {
+                    askPermission(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION}, "askedLocation", REQ_LOCATION);
+                } else if (!locationOn()) {
+                    try { startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)); }
+                    catch (RuntimeException e) { openAppSettings(); }
+                } else {
+                    openAppSettings();
+                }
             }
         });
-        Ui.click(findViewById(R.id.row_notifications), new Runnable() {
-            @Override public void run() { askNotifications(); }
+        Ui.click(findViewById(R.id.row_live), new Runnable() {
+            @Override public void run() {
+                if (!Notifier.devOptionsOn(MainActivity.this)) {
+                    toast(R.string.row_live_no_dev);
+                    try { startActivity(new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)); } catch (RuntimeException ignored) { }
+                    return;
+                }
+                toast(R.string.row_live_hint);
+                try { startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)); }
+                catch (RuntimeException e) { toast(R.string.row_live_no_dev); }
+            }
         });
         Ui.click(findViewById(R.id.row_log), new Runnable() {
             @Override public void run() { startActivity(new Intent(MainActivity.this, LogActivity.class)); }
@@ -555,19 +560,47 @@ public final class MainActivity extends Activity {
     private void openLab() { startActivity(new Intent(this, ChipLabActivity.class)); }
 
     private void refreshSettings() {
-        swNotify.setChecked(store.notifySuccess());
         findViewById(R.id.debug_section).setVisibility(store.debugMode() ? View.VISIBLE : View.GONE);
-        if (Build.VERSION.SDK_INT >= 36) {
-            Boolean chip = Notifier.canPostChip(this);
-            ((TextView) findViewById(R.id.row_chip_sub)).setText(
-                    Boolean.FALSE.equals(chip) ? R.string.row_chip_off : R.string.row_chip_sub);
+        boolean notes = notificationsAllowed();
+        status(R.id.sub_notifications, R.id.row_notifications_state, notes,
+                notes ? R.string.row_notifications_ok : R.string.row_notifications_off);
+        boolean battery = batteryUnrestricted();
+        status(R.id.sub_battery, R.id.row_battery_state, battery, battery ? R.string.row_battery_ok : R.string.row_battery_no);
+        int loc;
+        if (!locationAllowed()) loc = R.string.row_location_no;
+        else if (!fineLocationAllowed()) loc = R.string.row_location_precise;
+        else if (!locationOn()) loc = R.string.row_location_off;
+        else loc = R.string.row_location_ok;
+        status(R.id.sub_location, R.id.row_location_state, loc == R.string.row_location_ok, loc);
+        if (loc != R.string.row_location_ok) {
+            // Optional, so no warning: a neutral info mark.
+            ImageView st = findViewById(R.id.row_location_state);
+            st.setImageResource(R.drawable.ic_info);
+            st.setImageTintList(ColorStateList.valueOf(getColor(R.color.md_on_surface_variant)));
+            st.setContentDescription(getString(R.string.state_optional));
         }
-        ((TextView) findViewById(R.id.sub_battery)).setText(
-                batteryUnrestricted() ? R.string.row_battery_ok : R.string.row_battery_no);
-        ((TextView) findViewById(R.id.sub_location)).setText(
-                locationAllowed() ? R.string.row_location_ok : R.string.row_location_no);
-        findViewById(R.id.row_notifications).setVisibility(
-                Build.VERSION.SDK_INT >= 33 && !notificationsAllowed() ? View.VISIBLE : View.GONE);
+        // Samsung only: One UI shows the Logging in chip for this app only with this developer option on.
+        View live = findViewById(R.id.row_live);
+        if (ChipLab.isSamsung() && Build.VERSION.SDK_INT >= 36) {
+            live.setVisibility(View.VISIBLE);
+            Boolean on = Notifier.liveNotificationsForAllApps(this);
+            int text = Boolean.TRUE.equals(on) ? R.string.row_live_on
+                    : !Notifier.devOptionsOn(this) ? R.string.row_live_no_dev
+                    : on == null ? R.string.row_live_unknown : R.string.row_live_off;
+            status(R.id.sub_live, R.id.row_live_state, Boolean.TRUE.equals(on), text);
+        } else {
+            live.setVisibility(View.GONE);
+        }
+    }
+
+    /** A row's subtitle, with a tick when it's set right and a warning when it needs a tap. */
+    private void status(int sub, int stateId, boolean ok, int text) {
+        ((TextView) findViewById(sub)).setText(text);
+        ImageView state = findViewById(stateId);
+        state.setImageResource(ok ? R.drawable.ic_check_circle : R.drawable.ic_warning);
+        state.setImageTintList(ColorStateList.valueOf(getColor(ok ? R.color.md_primary : R.color.md_error)));
+        state.setContentDescription(getString(ok ? R.string.state_ok : R.string.state_needs_attention));
+        state.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
 
     // ---------------------------------------------------------------- permissions and system settings
@@ -580,6 +613,18 @@ public final class MainActivity extends Activity {
     private boolean locationAllowed() {
         return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                 || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** Android 10+ needs precise location to read WiFi names. */
+    private boolean fineLocationAllowed() {
+        return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** The phone's Location switch: off hides WiFi names even with the permission. */
+    private boolean locationOn() {
+        if (Build.VERSION.SDK_INT < 28) return true;
+        android.location.LocationManager lm = getSystemService(android.location.LocationManager.class);
+        return lm == null || lm.isLocationEnabled();
     }
 
     private boolean batteryUnrestricted() {
@@ -621,12 +666,11 @@ public final class MainActivity extends Activity {
         } catch (RuntimeException ignored) { }
     }
 
-    private void openWatchChannelSettings() {
+    private void openNotificationSettings() {
         Notifier.createChannels(this);
         try {
-            startActivity(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
-                    .putExtra(Settings.EXTRA_CHANNEL_ID, Notifier.CH_WATCH));
+            startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
         } catch (RuntimeException e) {
             openAppSettings();
         }

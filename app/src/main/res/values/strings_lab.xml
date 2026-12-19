@@ -40,7 +40,7 @@
     <string name="lab_media_artist">Chip lab test %1$s</string>
     <string name="lab_hold_title">Chip lab test running</string>
     <string name="lab_stop">Stop</string>
-    <string name="lab_channel">Chip lab tests (%1$s)</string>
+    <string name="lab_channel">Debug: chip lab (%1$s)</string>
 
     <string name="lab_ask">What did test %1$s show? %2$s</string>
     <string name="lab_marked">Test %1$s: %2$s</string>
