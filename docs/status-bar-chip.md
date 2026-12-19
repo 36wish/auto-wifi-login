@@ -61,7 +61,7 @@ needs one of these ways through, which the lab now helps to tell apart:
    "Live Updates app op".
 3. **Target API 36.** One project says promotion is ignored for apps targeting less than 36
    ([GymApp PR #22](https://github.com/baschek/GymApp/pull/22)); others ship Live Updates targeting 35.
-   WiFi Autologin targets 34. CI now also builds **WiFi Autologin SDK 36 test**
+   WiFi Autologin targets 34. CI built **WiFi Autologin SDK 36 test** for a while (1.18 to 1.21)
    (`com.captiveautologin.sdk36`, artifact `WiFiAutologin-SDK36-test-apk`): the same app targeting 36,
    which installs beside the real one and opens in debug mode. If tests A to D work there and not in the
    real app, the app needs to target 36.
