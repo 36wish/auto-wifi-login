@@ -272,7 +272,7 @@ public final class PortalSolver {
     private void enableDirect(String reason) {
         if (direct || network == null) return;
         direct = true;
-        status("Loading the page through the WiFi directly: " + reason);
+        // Recorded in the failure report only, not in the activity log.
         try { rounds.put(new JSONObject().put("event", "direct mode").put("reason", reason)); } catch (JSONException ignored) { }
     }
 

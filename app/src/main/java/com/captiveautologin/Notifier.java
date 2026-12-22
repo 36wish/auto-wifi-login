@@ -249,7 +249,7 @@ final class Notifier {
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
             @Override public void run() {
                 chipState = ChipLab.describe(ChipLab.inspect(c, ID_ACTIVITY, n));
-                new Store(c).log("Status bar chip: " + chipState);
+                // Kept for failure reports only; the activity log doesn't show it.
             }
         }, 1500);
     }
