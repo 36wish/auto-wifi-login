@@ -204,6 +204,29 @@
     </LinearLayout>
 
     <LinearLayout
+        android:id="@+id/row_update"
+        style="@style/Row">
+
+        <ImageView
+            style="@style/RowIcon"
+            android:src="@drawable/ic_download" />
+
+        <LinearLayout style="@style/RowText">
+
+            <TextView
+                style="@style/RowTitle"
+                android:text="@string/row_update" />
+
+            <TextView
+                android:id="@+id/sub_update"
+                style="@style/RowSub"
+                android:text="@string/row_update_sub" />
+        </LinearLayout>
+
+        <ImageView style="@style/RowChevron" />
+    </LinearLayout>
+
+    <LinearLayout
         android:id="@+id/row_version"
         style="@style/Row">
 

@@ -9,4 +9,5 @@ out="$(mktemp -d)"
 javac -nowarn -cp "$classes:$jar" -d "$out" "$here"/src/com/captiveautologin/*.java
 java -cp "$out:$classes:$jar" com.captiveautologin.DecTest
 java -cp "$out:$classes:$jar" com.captiveautologin.NetTest
+java -cp "$out:$classes:$jar" com.captiveautologin.UpdaterTest
 rm -rf "$out"

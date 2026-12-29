@@ -5,6 +5,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Publishing a GitHub Release needs write access to the repository's contents.
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -50,6 +54,8 @@ jobs:
           export VERSION_NAME=$(sed -n "s/.*versionName '\\(.*\\)'.*/\\1/p" app/build.gradle)
           bash tools/build-apk.sh
           mv "$OUT_DIR/WiFiAutologin.apk" "WiFiAutologin-$VERSION_NAME.apk"
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
 
       - name: Test the network client
         env:
@@ -65,3 +71,18 @@ jobs:
           name: WiFiAutologin-apk
           path: WiFiAutologin-*.apk
           if-no-files-found: error
+
+      # Each build of main becomes a GitHub Release tagged v{name}-{code}, e.g. v1.27-128.
+      # The app's Check for updates button reads the newest release and compares the code.
+      - name: Publish a GitHub Release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${VERSION_NAME}-${VERSION_CODE}"
+          git log -1 --format=%B | grep -v '^Co-Authored-By:' > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" "WiFiAutologin-$VERSION_NAME.apk" \
+            --target "$GITHUB_SHA" \
+            --title "WiFi Autologin $VERSION_NAME (build $VERSION_CODE)" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --latest

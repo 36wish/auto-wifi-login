@@ -14,6 +14,8 @@
     <!-- Android 16+: lets the signing in notification show as a status bar chip (Live Update). -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Settings > Check for updates installs a newer release from GitHub (Android asks first). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Lets "Disable battery saver" show Android's own Allow prompt instead of a long list. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Optional: only used so the app can show WiFi names (SSIDs). -->
@@ -100,6 +102,10 @@
                 android:value="Debug mode: posts test notifications to check which ones show as a status bar chip" />
         </service>
         -->
+
+        <receiver
+            android:name=".Updater$Result"
+            android:exported="false" />
 
         <receiver
             android:name=".BootReceiver"

@@ -534,6 +534,11 @@ public final class MainActivity extends Activity {
         try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
         catch (PackageManager.NameNotFoundException ignored) { }
         ((TextView) findViewById(R.id.sub_version)).setText(version);
+        Ui.click(findViewById(R.id.row_update), new Runnable() {
+            @Override public void run() {
+                Updater.check(MainActivity.this, (TextView) findViewById(R.id.sub_update));
+            }
+        });
         // Chip lab: tapping Version seven times turned on debug mode, which showed the chip lab. Switched off.
         findViewById(R.id.row_version).setClickable(false);
         findViewById(R.id.row_version).setBackground(null);

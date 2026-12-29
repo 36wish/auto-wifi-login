@@ -89,8 +89,8 @@ text report. The recipe that works can be made the one the real "Logging in" not
 
 ## Install the ready-made APK
 
-1. Copy `WiFiAutologin.apk` to the phone and open it. Allow "install unknown apps" for your file
-   manager or browser when asked.
+1. Download the APK from the newest [release](https://github.com/36wish/auto-wifi-login/releases/latest),
+   open it on the phone, and allow "install unknown apps" for your file manager or browser when asked.
 2. Open **WiFi Autologin**, allow notifications, fill in the details you're happy to use on guest
    WiFi forms, and turn on **Watch WiFi and sign in automatically**.
 3. Recommended: tap **Let it run in the background** and set the app to *Unrestricted*
@@ -99,6 +99,12 @@ text report. The recipe that works can be made the one the real "Logging in" not
    labels networks by name.
 
 Needs Android 8.0 or newer.
+
+**Updates:** Settings > Check for updates asks GitHub for the newest release. If it's newer than the
+installed version, the app downloads the APK, checks that it is WiFi Autologin with a higher version,
+and hands it to Android's installer, which asks you to confirm. The first time, Android asks you to
+allow WiFi Autologin to install apps. Android only installs it over the app if it is signed with the
+same key, so releases must come from this repository's build.
 
 ## Signing key
 
@@ -121,8 +127,9 @@ bash tools/build-apk.sh        # -> /tmp/cpa-build/WiFiAutologin.apk
 ```
 
 **Automatic builds (GitHub Actions):** every push to `main` runs the solver tests, then builds and signs
-the APK; download it from the run's *Artifacts*. Each build gets a higher version code, so it installs over
-the last one. One-time setup in the repo's *Settings > Secrets and variables > Actions*:
+the APK, and publishes it as a GitHub Release tagged `v{version}-{code}` (for example `v1.27-128`), so
+the app's Check for updates button can find it. Each build gets a higher version code (100 + the run
+number), so it installs over the last one. Local builds use the next code in the same series. One-time setup in the repo's *Settings > Secrets and variables > Actions*:
 
 - `SIGNING_KEYSTORE_BASE64`: the keystore as base64 (`base64 -w0 signing.keystore`)
 - `SIGNING_KEYSTORE_PASSWORD`: the keystore password

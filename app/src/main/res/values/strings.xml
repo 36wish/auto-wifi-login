@@ -125,6 +125,19 @@
     <string name="row_log">Activity log</string>
     <string name="row_help">How it works</string>
     <string name="row_version">Version</string>
+    <string name="row_update">Check for updates</string>
+    <string name="row_update_sub">Get the newest version from GitHub</string>
+    <string name="update_checking">Checking GitHub…</string>
+    <string name="update_up_to_date">You have the newest version (%1$s).</string>
+    <string name="update_none_found">GitHub has no release with an app file yet.</string>
+    <string name="update_failed">Couldn\'t update: %1$s</string>
+    <string name="update_available_title">Version %1$s is available</string>
+    <string name="update_available_body">Download it from GitHub and install it? Android asks you to confirm before it installs.</string>
+    <string name="update_install">Download and install</string>
+    <string name="update_not_now">Not now</string>
+    <string name="update_downloading">Downloading %1$s…</string>
+    <string name="update_allow_installs">Allow WiFi Autologin to install apps, then tap Check for updates again.</string>
+    <string name="update_bad_file">The downloaded file isn\'t a newer WiFi Autologin, so it wasn\'t installed.</string>
     <string name="permission_in_settings">Allow it in the app\'s settings</string>
 
     <!-- Log -->
