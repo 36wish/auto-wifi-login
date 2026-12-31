@@ -1,0 +1,13 @@
+{
+  "name": "wifi-autologin-reports",
+  "private": true,
+  "type": "module",
+  "description": "Receives cleaned failed-login reports from the WiFi Autologin app and keeps them in Neon Postgres.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "1.2.2"
+  }
+}

@@ -92,6 +92,7 @@ public final class FailureLog {
                     }
                     report.put("pages", pageList);
                     write(new File(f, "report.json"), report.toString(2));
+                    ReportSender.onFailureSaved(app, f); // only if the user chose "Send automatically"
                     if (requests != null && !requests.isEmpty()) {
                         write(new File(f, "requests.json"), new JSONArray(requests).toString(2));
                         // Last: this waits on the network, and the report above is already safe.
@@ -128,7 +129,10 @@ public final class FailureLog {
         for (File f : folders(ctx)) {
             JSONObject r = report(f);
             if (r == null) continue;
-            try { r.put("manual", new File(f, "manual-steps.json").exists()); } catch (Exception ignored) { }
+            try {
+                r.put("manual", new File(f, "manual-steps.json").exists());
+                r.put("folder", f.getName());
+            } catch (Exception ignored) { }
             out.add(r);
         }
         return out;
@@ -216,6 +220,13 @@ public final class FailureLog {
                 meta.put("screenshot", "page-" + n + ".jpg");
             } catch (IllegalArgumentException ignored) { }
         }
+    }
+
+    /** The saved failure folder with this name, or null. */
+    static File folder(Context ctx, String name) {
+        if (name == null || !name.matches("[A-Za-z0-9._-]+")) return null;
+        File f = new File(dir(ctx), name);
+        return f.isDirectory() ? f : null;
     }
 
     private static File[] folders(Context ctx) {

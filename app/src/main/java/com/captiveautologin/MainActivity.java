@@ -373,8 +373,20 @@ public final class MainActivity extends Activity {
             String ssid = r.optString("ssid"), portal = r.optString("portal");
             String sub = tf.format(new Date(r.optLong("time"))) + " · " + r.optString("reason");
             String chip = r.optBoolean("manual") ? getString(R.string.chip_your_steps) : null;
-            fails.addView(Ui.listItem(inflater, fails, R.drawable.ic_warning, true,
-                    ssid.isEmpty() ? portal : ssid, sub, chip));
+            View item = Ui.listItem(inflater, fails, R.drawable.ic_warning, true,
+                    ssid.isEmpty() ? portal : ssid, sub, chip);
+            final String folder = r.optString("folder");
+            if (ReportSender.available(this)) {
+                // Tap a failure to see exactly what would be sent, then send it.
+                Ui.click(item, new Runnable() {
+                    @Override public void run() {
+                        ReportUi.offerSend(MainActivity.this, folder, new Runnable() {
+                            @Override public void run() { refreshSettings(); }
+                        });
+                    }
+                });
+            }
+            fails.addView(item);
         }
         boolean none = fails.getChildCount() == 0;
         findViewById(R.id.failure_actions).setVisibility(none ? View.GONE : View.VISIBLE);
@@ -534,6 +546,13 @@ public final class MainActivity extends Activity {
         try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
         catch (PackageManager.NameNotFoundException ignored) { }
         ((TextView) findViewById(R.id.sub_version)).setText(version);
+        Ui.click(findViewById(R.id.row_reports), new Runnable() {
+            @Override public void run() {
+                ReportUi.choose(MainActivity.this, new Runnable() {
+                    @Override public void run() { refreshSettings(); }
+                });
+            }
+        });
         Ui.click(findViewById(R.id.row_update), new Runnable() {
             @Override public void run() {
                 Updater.check(MainActivity.this, (TextView) findViewById(R.id.sub_update));
@@ -571,6 +590,7 @@ public final class MainActivity extends Activity {
 
     private void refreshSettings() {
         // Chip lab: findViewById(R.id.debug_section).setVisibility(store.debugMode() ? View.VISIBLE : View.GONE);
+        ((TextView) findViewById(R.id.sub_reports)).setText(ReportUi.subtitle(this));
         boolean notes = notificationsAllowed();
         status(R.id.sub_notifications, R.id.row_notifications_state, notes,
                 notes ? R.string.row_notifications_ok : R.string.row_notifications_off);

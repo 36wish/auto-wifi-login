@@ -125,6 +125,31 @@
     <string name="row_log">Activity log</string>
     <string name="row_help">How it works</string>
     <string name="row_version">Version</string>
+    <!-- Reports service address, without a trailing slash. Empty: sending reports isn't available yet. -->
+    <string name="report_service_url" translatable="false"></string>
+    <string name="row_reports">Send failed logins</string>
+    <string name="reports_off">Off. Failed logins stay on your phone</string>
+    <string name="reports_ask">Ask me each time</string>
+    <string name="reports_auto">Send automatically</string>
+    <string name="reports_unavailable">Not available yet</string>
+    <string name="reports_unavailable_toast">Sending failed logins isn\'t available in this version yet.</string>
+    <string name="reports_choose">Send failed logins</string>
+    <string name="reports_mode_off">Don\'t send</string>
+    <string name="reports_what">What\'s sent</string>
+    <string name="reports_sent_list">Sent reports</string>
+    <string name="reports_notice_title">What\'s sent</string>
+    <string name="reports_notice">When the app can\'t sign in to a WiFi login page, it can send a cleaned copy of that page so the login can be fixed in a later version.\n\nSent: the login page\'s address without its query part, the page\'s layout and wording with scripts and anything typed or filled in removed, what the app tried (with what it typed shown only as its kind, like "email"), the app and Android version, and the date.\n\nNot sent: the WiFi network\'s name, the time, your phone model, your email or other details, cookies, screenshots or the list of requests.\n\nEmail addresses, device and IP addresses, phone numbers and long codes are blanked out before sending.\n\nReports are kept for up to 90 days, or until the login is fixed. Each report gets a code. You can delete a report at any time by entering its code on the reports site.</string>
+    <string name="reports_preview_title">Send this failed login?</string>
+    <string name="reports_preview_body">This is everything that would be sent for %1$s (%2$d KB):</string>
+    <string name="btn_send">Send</string>
+    <string name="btn_continue_reports">Continue</string>
+    <string name="reports_queued">Sending when the internet works. Your code is %1$s</string>
+    <string name="reports_already">This one was already sent.</string>
+    <string name="reports_none_sent">No reports sent yet.</string>
+    <string name="reports_sent_body">Enter a code on %1$s to delete that report.\n\n%2$s</string>
+    <string name="reports_open_site">Open the site</string>
+    <string name="reports_counted_only">(only counted, nothing kept)</string>
+    <string name="reports_queued_count">%1$d waiting to send</string>
     <string name="row_update">Check for updates</string>
     <string name="row_update_sub">Get the newest version from GitHub</string>
     <string name="update_checking">Checking GitHub…</string>

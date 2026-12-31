@@ -10,4 +10,6 @@ javac -nowarn -cp "$classes:$jar" -d "$out" "$here"/src/com/captiveautologin/*.j
 java -cp "$out:$classes:$jar" com.captiveautologin.DecTest
 java -cp "$out:$classes:$jar" com.captiveautologin.NetTest
 java -cp "$out:$classes:$jar" com.captiveautologin.UpdaterTest
+# Set FAILURES_DIR to a folder of unzipped failure reports to also check real ones (never committed).
+java -cp "$out:$classes:$jar" com.captiveautologin.ReportCleanerTest
 rm -rf "$out"

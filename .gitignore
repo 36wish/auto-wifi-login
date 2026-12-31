@@ -5,6 +5,8 @@ local.properties
 .idea/
 *.iml
 tools/test-solver/node_modules/
+service/node_modules/
+service/.vercel/
 WiFiAutologin-source.zip
 *.keystore
 *.jks

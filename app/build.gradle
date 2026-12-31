@@ -10,8 +10,8 @@ android {
         applicationId 'com.captiveautologin'
         minSdk 26
         targetSdk 34
-        versionCode 128
-        versionName '1.27'
+        versionCode 129
+        versionName '1.28'
     }
 
     buildTypes {

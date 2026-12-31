@@ -153,6 +153,24 @@ bash tools/test-net/run.sh
 build from `tools/build-apk.sh`, and writes PNGs to `tools/ui-preview/shots`. It catches layout
 inflation errors and shows light and dark mode without a phone.
 
+## Sending failed logins (off by default)
+
+Settings > Send failed logins lets you send a cleaned copy of a login page the app couldn't get
+through, so it can be fixed in a later version. Choose Ask me each time (tap a failed login under
+Networks to see exactly what would be sent) or Send automatically. Until the reports service is
+set up (`report_service_url` in `strings.xml` is empty) the row says Not available yet.
+
+What's sent: the login page's address without its query part, the page's layout and wording with
+scripts, styles and anything typed or filled in removed, what the app tried (typed text shown only as
+its kind, like "email"), the app and Android version, and the date. Email, device and IP addresses,
+phone numbers and long codes are blanked out on the phone (`ReportCleaner.java`) and again by the
+service. Never sent: the network's name, the time, the phone model, cookies, screenshots, downloaded
+files or your manual steps. Reports are kept up to 90 days, or until that login is fixed. Each sent
+report has a code (Settings > Send failed logins > Sent reports); entering it on the service's
+`/delete` page deletes the report straight away. There's no account and no email.
+
+The service is in `service/`: a Vercel project with a Neon Postgres database. See `service/README.md`.
+
 ## Limits
 
 - Portals that need an SMS code, a voucher, a room-plus-PIN you haven't entered, a paid plan or a

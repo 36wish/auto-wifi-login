@@ -243,6 +243,7 @@ public final class MonitorService extends Service {
                         recheckStep.put(network, 0);
                         scheduleRecheck(network, 0);
                         Notifier.success(MonitorService.this, name); // turned off with the Signed in channel
+                        if (ReportSender.queued(MonitorService.this) > 0) ReportSender.schedule(MonitorService.this);
                         Notifier.update(MonitorService.this, getString(R.string.watching_online));
                         break;
                     case NEEDS_USER:

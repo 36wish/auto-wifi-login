@@ -21,6 +21,12 @@ jobs:
           npm install --no-audit --no-fund
           npm test
 
+      - name: Test the reports service
+        working-directory: service
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+
       - name: Install Android build tools (Ubuntu packages)
         run: |
           sudo apt-get update
