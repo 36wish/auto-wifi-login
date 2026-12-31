@@ -116,6 +116,7 @@ final class Updater {
     static void check(final Activity a, final TextView status) {
         final Handler main = new Handler(Looper.getMainLooper());
         final CharSequence before = status.getText();
+        status.setVisibility(android.view.View.VISIBLE);
         status.setText(R.string.update_checking);
         new Thread(new Runnable() {
             @Override public void run() {
@@ -133,6 +134,7 @@ final class Updater {
                     @Override public void run() {
                         if (a.isFinishing()) return;
                         status.setText(before);
+                        if (before.length() == 0) status.setVisibility(android.view.View.GONE);
                         if (error != null) { Toast.makeText(a, error, Toast.LENGTH_LONG).show(); return; }
                         if (rel.code <= installedCode(a)) {
                             Toast.makeText(a, a.getString(R.string.update_up_to_date, installedName(a)), Toast.LENGTH_LONG).show();
@@ -187,6 +189,7 @@ final class Updater {
                 main.post(new Runnable() {
                     @Override public void run() {
                         status.setText(before);
+                        if (before.length() == 0) status.setVisibility(android.view.View.GONE);
                         if (error != null && !a.isFinishing()) Toast.makeText(a, error, Toast.LENGTH_LONG).show();
                     }
                 });

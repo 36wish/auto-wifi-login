@@ -322,9 +322,6 @@ public final class MainActivity extends Activity {
                         new Runnable() { @Override public void run() { FailureLog.deleteAll(MainActivity.this); refresh(); } });
             }
         });
-        Ui.click(findViewById(R.id.btn_failures_help), new Runnable() {
-            @Override public void run() { HelpActivity.open(MainActivity.this, R.id.help_failures); }
-        });
         Ui.click(findViewById(R.id.btn_export), new Runnable() {
             @Override public void run() {
                 if (FailureLog.count(MainActivity.this) == 0) { toast(R.string.export_empty); return; }
@@ -446,9 +443,6 @@ public final class MainActivity extends Activity {
                 store.setEmailPerConnection(on);
                 refreshDetails();
             }
-        });
-        Ui.click(findViewById(R.id.btn_email_help), new Runnable() {
-            @Override public void run() { HelpActivity.open(MainActivity.this, R.id.help_email); }
         });
     }
 

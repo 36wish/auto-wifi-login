@@ -40,6 +40,7 @@
         android:layout_weight="1">
 
         <LinearLayout
+            android:id="@+id/help_list"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -51,7 +52,7 @@
             <LinearLayout
                 android:id="@+id/help_how"
                 style="@style/Card"
-                android:layout_marginBottom="12dp"
+                android:layout_marginBottom="8dp"
                 android:padding="20dp">
 
                 <TextView
@@ -68,7 +69,7 @@
             <LinearLayout
                 android:id="@+id/help_details"
                 style="@style/Card"
-                android:layout_marginBottom="12dp"
+                android:layout_marginBottom="8dp"
                 android:padding="20dp">
 
                 <TextView
@@ -85,7 +86,7 @@
             <LinearLayout
                 android:id="@+id/help_email"
                 style="@style/Card"
-                android:layout_marginBottom="12dp"
+                android:layout_marginBottom="8dp"
                 android:padding="20dp">
 
                 <TextView
@@ -102,7 +103,7 @@
             <LinearLayout
                 android:id="@+id/help_terms"
                 style="@style/Card"
-                android:layout_marginBottom="12dp"
+                android:layout_marginBottom="8dp"
                 android:padding="20dp">
 
                 <TextView
@@ -117,60 +118,9 @@
             </LinearLayout>
 
             <LinearLayout
-                android:id="@+id/help_failures"
-                style="@style/Card"
-                android:layout_marginBottom="12dp"
-                android:padding="20dp">
-
-                <TextView
-                    style="@style/HelpTitle"
-                    android:layout_marginTop="0dp"
-                    android:accessibilityHeading="true"
-                    android:text="@string/help_failures_title" />
-
-                <TextView
-                    style="@style/HelpBody"
-                    android:text="@string/help_failures" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/help_background"
-                style="@style/Card"
-                android:layout_marginBottom="12dp"
-                android:padding="20dp">
-
-                <TextView
-                    style="@style/HelpTitle"
-                    android:layout_marginTop="0dp"
-                    android:accessibilityHeading="true"
-                    android:text="@string/help_background_title" />
-
-                <TextView
-                    style="@style/HelpBody"
-                    android:text="@string/help_background" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/help_names"
-                style="@style/Card"
-                android:layout_marginBottom="12dp"
-                android:padding="20dp">
-
-                <TextView
-                    style="@style/HelpTitle"
-                    android:layout_marginTop="0dp"
-                    android:accessibilityHeading="true"
-                    android:text="@string/help_names_title" />
-
-                <TextView
-                    style="@style/HelpBody"
-                    android:text="@string/help_names" />
-            </LinearLayout>
-
-            <LinearLayout
                 android:id="@+id/help_limits"
                 style="@style/Card"
-                android:layout_marginBottom="12dp"
+                android:layout_marginBottom="8dp"
                 android:padding="20dp">
 
                 <TextView
@@ -185,9 +135,111 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/help_background"
+                style="@style/Card"
+                android:layout_marginBottom="8dp"
+                android:padding="20dp">
+
+                <TextView
+                    style="@style/HelpTitle"
+                    android:layout_marginTop="0dp"
+                    android:accessibilityHeading="true"
+                    android:text="@string/help_background_title" />
+
+                <TextView
+                    style="@style/HelpBody"
+                    android:text="@string/help_background" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/help_chip"
+                style="@style/Card"
+                android:layout_marginBottom="8dp"
+                android:padding="20dp">
+
+                <TextView
+                    style="@style/HelpTitle"
+                    android:layout_marginTop="0dp"
+                    android:accessibilityHeading="true"
+                    android:text="@string/help_chip_title" />
+
+                <TextView
+                    style="@style/HelpBody"
+                    android:text="@string/help_chip" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/help_names"
+                style="@style/Card"
+                android:layout_marginBottom="8dp"
+                android:padding="20dp">
+
+                <TextView
+                    style="@style/HelpTitle"
+                    android:layout_marginTop="0dp"
+                    android:accessibilityHeading="true"
+                    android:text="@string/help_names_title" />
+
+                <TextView
+                    style="@style/HelpBody"
+                    android:text="@string/help_names" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/help_failures"
+                style="@style/Card"
+                android:layout_marginBottom="8dp"
+                android:padding="20dp">
+
+                <TextView
+                    style="@style/HelpTitle"
+                    android:layout_marginTop="0dp"
+                    android:accessibilityHeading="true"
+                    android:text="@string/help_failures_title" />
+
+                <TextView
+                    style="@style/HelpBody"
+                    android:text="@string/help_failures" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/help_reports"
+                style="@style/Card"
+                android:layout_marginBottom="8dp"
+                android:padding="20dp">
+
+                <TextView
+                    style="@style/HelpTitle"
+                    android:layout_marginTop="0dp"
+                    android:accessibilityHeading="true"
+                    android:text="@string/help_reports_title" />
+
+                <TextView
+                    style="@style/HelpBody"
+                    android:text="@string/reports_notice" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/help_updates"
+                style="@style/Card"
+                android:layout_marginBottom="8dp"
+                android:padding="20dp">
+
+                <TextView
+                    style="@style/HelpTitle"
+                    android:layout_marginTop="0dp"
+                    android:accessibilityHeading="true"
+                    android:text="@string/help_updates_title" />
+
+                <TextView
+                    style="@style/HelpBody"
+                    android:text="@string/help_updates" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/help_credits"
                 style="@style/Card"
-                android:layout_marginBottom="12dp"
+                android:layout_marginBottom="8dp"
                 android:padding="20dp">
 
                 <TextView

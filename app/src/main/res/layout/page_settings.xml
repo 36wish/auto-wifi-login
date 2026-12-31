@@ -242,7 +242,7 @@
             <TextView
                 android:id="@+id/sub_update"
                 style="@style/RowSub"
-                android:text="@string/row_update_sub" />
+                android:visibility="gone" />
         </LinearLayout>
 
         <ImageView style="@style/RowChevron" />

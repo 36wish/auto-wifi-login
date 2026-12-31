@@ -98,6 +98,9 @@ public class ShotsTest {
         tabs("light");
         ActivityController<HelpActivity> h = Robolectric.buildActivity(HelpActivity.class).setup();
         shot(h.get(), "light-5-help");
+        ActivityController<HelpActivity> hs = Robolectric.buildActivity(HelpActivity.class,
+                new android.content.Intent().putExtra(HelpActivity.EXTRA_SECTION, R.id.help_reports)).setup();
+        shot(hs.get(), "light-5b-help-section");
         ActivityController<LogActivity> l = Robolectric.buildActivity(LogActivity.class).setup();
         shot(l.get(), "light-6-log");
         ActivityController<PortalActivity> p = Robolectric.buildActivity(PortalActivity.class).setup();
