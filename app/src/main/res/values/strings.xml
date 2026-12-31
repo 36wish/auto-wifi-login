@@ -126,7 +126,7 @@
     <string name="row_help">How it works</string>
     <string name="row_version">Version</string>
     <!-- Reports service address, without a trailing slash. Empty: sending reports isn't available yet. -->
-    <string name="report_service_url" translatable="false"></string>
+    <string name="report_service_url" translatable="false">https://auto-wifi-login-service.vercel.app</string>
     <string name="row_reports">Send failed logins</string>
     <string name="reports_off">Off. Failed logins stay on your phone</string>
     <string name="reports_ask">Ask me each time</string>
