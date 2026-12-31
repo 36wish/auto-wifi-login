@@ -119,6 +119,9 @@ test('the reports page needs the password and escapes what pages wrote', async (
   const detail = await (await adminPage(new Request('https://r.example/admin?code=ABCDE-FGH23', { headers: auth }), { db, env })).text();
   assert.ok(!detail.includes('<img src=x'), 'page text is escaped');
   assert.match(detail, /github\.com\/36wish\/auto-wifi-login\/issues\/new\?title=/);
+  let locked;
+  for (let i = 0; i <= LIMITS.adminTriesPerHour; i++) locked = await adminPage(new Request('https://r.example/admin', { headers: { ...wrong, 'x-forwarded-for': '7.7.7.7' } }), { db, env });
+  assert.equal(locked.status, 429, 'password guessing is limited');
   const cross = await adminPage(new Request('https://r.example/admin', {
     method: 'POST', headers: { ...auth, origin: 'https://evil.example' }, body: 'action=delete&code=ABCDE-FGH23',
   }), { db, env });

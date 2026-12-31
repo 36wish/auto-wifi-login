@@ -3,6 +3,9 @@ name: Build APK
 on:
   push:
     branches: [main]
+    # Changes only to the reports service (deployed by Vercel) don't build or release the app.
+    paths-ignore:
+      - 'service/**'
   workflow_dispatch:
 
 # Publishing a GitHub Release needs write access to the repository's contents.

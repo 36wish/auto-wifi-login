@@ -10,8 +10,9 @@ Receives cleaned failed-login reports from the app and keeps them in Neon Postgr
 | `/api/cleanup` | Daily job (Vercel cron): deletes reports older than 90 days and the hourly rate counters. |
 
 Rules: a report identical to one already kept is only counted; at most 3 are kept per portal per
-day and 200 per day in all; one address may send 10 an hour (only a salted hash of it is kept, for
-the hour). Marking a portal fixed in a version deletes its reports, and later reports from older app
+day and 200 per day in all; one address may send 10 an hour. The address itself is never stored: a hash of it
+with a secret salt and the date is kept for at most a day to do that counting, then the daily job
+deletes it. The reports page allows 10 wrong passwords per address an hour. Marking a portal fixed in a version deletes its reports, and later reports from older app
 versions are only counted.
 
 ## Set up once

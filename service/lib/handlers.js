@@ -5,6 +5,7 @@ export const LIMITS = {
   storedPerDay: 200,  // whole service
   storedPerPortalPerDay: 3,
   keepDays: 90,
+  adminTriesPerHour: 10, // wrong passwords per address on the reports page
 };
 
 const json = (status, body) => new Response(JSON.stringify(body), {
@@ -43,7 +44,8 @@ const today = (now) => new Date(now()).toISOString().slice(0, 10);
 const hour = (now) => new Date(now()).toISOString().slice(0, 13);
 
 async function ipKey(prefix, req, env, now) {
-  // Only a hash of the address, with a salt, for the current hour. Wiped by the daily job.
+  // Never the address itself: a hash of it with a secret salt and the date, so it can't be turned
+  // back into the address or matched across days. Used to count per hour; the daily job deletes it.
   return `${prefix}:${(await sha(`${env.IP_SALT || ''}|${today(now)}|${clientIp(req)}`)).slice(0, 20)}:${hour(now)}`;
 }
 
@@ -132,10 +134,17 @@ function issueLink(row) {
   return `${ISSUE_REPO}?title=${encodeURIComponent('Login fails on ' + r.portal)}&body=${encodeURIComponent(body)}`;
 }
 
-export async function adminPage(req, { db, env = {} }) {
+export async function adminPage(req, { db, env = {}, now = Date.now }) {
   const ok = authorised(req, env);
   if (ok === null) return page('Reports', '<p>Set ADMIN_PASSWORD (12 characters or more) in the Vercel project to open this page.</p>', 503);
-  if (!ok) return new Response('Password needed', { status: 401, headers: { 'www-authenticate': 'Basic realm="reports", charset="UTF-8"', 'cache-control': 'no-store' } });
+  if (!ok) {
+    // Wrong or missing password: each address gets a few tries an hour, so guessing is too slow to work.
+    if (req.headers.get('authorization')) {
+      const key = await ipKey('adm', req, env, now);
+      if (await db.hit(key) > LIMITS.adminTriesPerHour) return page('Reports', '<p>Too many wrong passwords. Try again in an hour.</p>', 429);
+    }
+    return new Response('Password needed', { status: 401, headers: { 'www-authenticate': 'Basic realm="reports", charset="UTF-8"', 'cache-control': 'no-store' } });
+  }
   const url = new URL(req.url);
 
   if (req.method === 'POST') {

@@ -165,7 +165,9 @@ scripts, styles and anything typed or filled in removed, what the app tried (typ
 its kind, like "email"), the app and Android version, and the date. Email, device and IP addresses,
 phone numbers and long codes are blanked out on the phone (`ReportCleaner.java`) and again by the
 service. Never sent: the network's name, the time, the phone model, cookies, screenshots, downloaded
-files or your manual steps. Reports are kept up to 90 days, or until that login is fixed. Each sent
+files or your manual steps. Your internet address isn't stored with a report: to limit reports per
+address the service keeps a salted hash of it, which can't be turned back into the address, for at
+most a day (Vercel also keeps its own short request logs). Reports are kept up to 90 days, or until that login is fixed. Each sent
 report has a code (Settings > Send failed logins > Sent reports); entering it on the service's
 `/delete` page deletes the report straight away. There's no account and no email.
 
