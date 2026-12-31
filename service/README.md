@@ -5,7 +5,7 @@ Receives cleaned failed-login reports from the app and keeps them in Neon Postgr
 | Address | What it does |
 | --- | --- |
 | `POST /api/report` | The app sends a report here (JSON, at most 60 KB). |
-| `/delete` | Anyone with a report's code deletes it. |
+| `/delete` | Switched off for now (see `api/delete.js`). Was: anyone with a report's code deletes it. |
 | `/admin` | The list of failed logins, protected by `ADMIN_PASSWORD`. Mark a portal fixed, open a GitHub issue by hand. |
 | `/api/cleanup` | Daily job (Vercel cron): deletes reports older than 90 days and the hourly rate counters. |
 

@@ -1,7 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
-    { "source": "/delete", "destination": "/api/delete" },
     { "source": "/admin", "destination": "/api/admin" }
   ],
   "crons": [

@@ -59,9 +59,10 @@ final class ReportUi {
                 .setNeutralButton(R.string.reports_what, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) { notice(a, null); }
                 })
-                .setNegativeButton(R.string.reports_sent_list, new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) { sentList(a); }
-                })
+                // Deleting a report by its code is switched off for now; bring this back with the service's /delete page.
+                // .setNegativeButton(R.string.reports_sent_list, new DialogInterface.OnClickListener() {
+                //     @Override public void onClick(DialogInterface d, int w) { sentList(a); }
+                // })
                 .show();
     }
 
@@ -80,6 +81,8 @@ final class ReportUi {
         b.show();
     }
 
+    /** The sent reports with their codes and the delete page. Not shown while deleting by code is switched off. */
+    @SuppressWarnings("unused")
     private static void sentList(final Activity a) {
         JSONArray sent = ReportSender.sent(a);
         final String site = ReportSender.serviceUrl(a) + "/delete";
@@ -141,7 +144,8 @@ final class ReportUi {
                         if (!ReportSender.noticeSeen(a)) ReportSender.setMode(a, ReportSender.MODE_ASK);
                         String code = ReportSender.enqueue(a, f);
                         Toast.makeText(a, code == null ? a.getString(R.string.reports_already)
-                                : a.getString(R.string.reports_queued, code), Toast.LENGTH_LONG).show();
+                                : a.getString(R.string.reports_queued), Toast.LENGTH_LONG).show();
+                        // With deleting by code back on: a.getString(R.string.reports_queued_code, code)
                         if (changed != null) changed.run();
                     }
                 })
